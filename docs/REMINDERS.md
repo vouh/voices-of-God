@@ -45,12 +45,12 @@ Weeks run **Monday → Sunday**:
 | Page | What it shows |
 |---|---|
 | **Check-in** (`/check-in`, after login) | "Hi <name>, good to see you! Have you done this?" for each of today's unanswered activities, one at a time: **Yes** (counted done), **No** (counted not done), **Later** (not recorded, asked again next login). **Skip for now** goes straight to the dashboard. |
-| **Today** (`/dashboard`) | Today's Category 1 activities and this week's Category 2 checkpoints, with Yes/No. **Answers are final** and can't be undone. Day activities disappear when the day ends, answered or not. Weekly checkpoints and group sessions stay open until Sunday. |
+| **Today** (`/dashboard`) | Today's Category 1 activities and this week's Category 2 checkpoints, with **Done / Not yet**. **Answers are final** and can't be undone. Day activities disappear when the day ends, answered or not. Weekly checkpoints and group sessions stay open until Sunday. |
 | **Plan** (`/dashboard/plan`) | Both categories, every week, every activity from the PDFs, each marked **Done / Not done / Partly / Open / Upcoming**, plus the weekly focus and end-of-week expectations. |
 | **Journey** (`/dashboard/journey`) | Progress so far: whole-journey %, % of what has been due so far, per category and per week. |
 | **Meetings** (`/dashboard/meetings`) | This week's meetings and what will be discussed. |
 
-**How progress is counted:** each activity is 0% until answered Yes, then 100%. Daily habits count once per day. Weekly activities and group sessions count once per week. Overall = done ÷ all activities in the journey.
+**How progress is counted:** each activity is 0% until marked Done, then 100%. Daily habits count once per day. Weekly activities and group sessions count once per week. Overall = done ÷ all activities in the journey.
 
 ### Admin pages (admin only, separate "Admin" menu)
 

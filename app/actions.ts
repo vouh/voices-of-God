@@ -211,7 +211,7 @@ export async function saveUsername(formData: FormData) {
 }
 
 /**
- * Records Yes (done) or No (missed) for one of today's open activities.
+ * Records Done or Not yet (missed) for one of today's open activities.
  * Answers are final — an activity can only be answered once (per day, or per week for
  * weekly checkpoints / group sessions). Returns an error message instead of throwing.
  */

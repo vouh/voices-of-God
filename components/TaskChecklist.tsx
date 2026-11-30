@@ -28,7 +28,7 @@ const ACCENT = {
 } as const;
 
 /**
- * Today's activities with Yes / No. An answer is final: once given, the row is locked
+ * Today's activities with Done / Not yet. An answer is final: once given, the row is locked
  * and shows "Done" or "Not done".
  */
 export function TaskChecklist({
@@ -120,7 +120,7 @@ export function TaskChecklist({
                     onClick={() => answer(task.id, "done")}
                     className={`min-h-[40px] rounded-xl px-3.5 text-sm font-semibold text-white transition disabled:opacity-40 ${a.yes}`}
                   >
-                    {busyId === task.id ? "…" : "Yes"}
+                    {busyId === task.id ? "…" : "Done"}
                   </button>
                   <button
                     type="button"
@@ -128,7 +128,7 @@ export function TaskChecklist({
                     onClick={() => answer(task.id, "missed")}
                     className="min-h-[40px] rounded-xl border border-navy/15 px-3 text-sm font-semibold text-muted transition hover:bg-canvas disabled:opacity-40"
                   >
-                    No
+                    Not yet
                   </button>
                 </div>
               )}

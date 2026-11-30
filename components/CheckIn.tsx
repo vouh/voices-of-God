@@ -50,7 +50,7 @@ const CHEERS = ["Amen! 🙌", "Well done! 🌟", "Beautiful! 💛", "Keep going!
 
 /**
  * Shown on every login while today's activities are unanswered: "Have you done this?"
- * Yes / No are saved (and final); Later isn't saved, so it's asked again next login;
+ * Done / Not yet are saved (and final); Later isn't saved, so it's asked again next login;
  * Skip goes straight to the dashboard.
  */
 export function CheckIn({ name, items: initialItems, dateLabel }: { name: string; items: TodayItem[]; dateLabel: string }) {
@@ -194,7 +194,7 @@ export function CheckIn({ name, items: initialItems, dateLabel }: { name: string
                   className="flex min-h-[64px] flex-col items-center justify-center rounded-2xl bg-lagoon text-base font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-lagoon/90 active:translate-y-0 disabled:opacity-50"
                 >
                   <span className="text-xl" aria-hidden>✅</span>
-                  Yes
+                  Done
                 </button>
                 <button
                   type="button"
@@ -203,7 +203,7 @@ export function CheckIn({ name, items: initialItems, dateLabel }: { name: string
                   className="flex min-h-[64px] flex-col items-center justify-center rounded-2xl bg-coral text-base font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-coral/90 active:translate-y-0 disabled:opacity-50"
                 >
                   <span className="text-xl" aria-hidden>❌</span>
-                  No
+                  Not yet
                 </button>
                 <button
                   type="button"
@@ -223,7 +223,7 @@ export function CheckIn({ name, items: initialItems, dateLabel }: { name: string
                 ⏭️ Skip — go to my dashboard
               </Link>
               <p className="mt-3 text-center text-xs text-muted">
-                Yes and No are saved for good. Later asks again next time you log in.
+                Done and Not yet are saved for good. Later asks again next time you log in.
               </p>
             </div>
           ) : (
@@ -237,12 +237,12 @@ export function CheckIn({ name, items: initialItems, dateLabel }: { name: string
                 <div className="rounded-2xl bg-lagoon-soft p-3">
                   <p className="text-xl" aria-hidden>✅</p>
                   <p className="text-2xl font-bold text-lagoon">{counts.done}</p>
-                  <p className="text-muted">Yes</p>
+                  <p className="text-muted">Done</p>
                 </div>
                 <div className="rounded-2xl bg-coral-soft p-3">
                   <p className="text-xl" aria-hidden>❌</p>
                   <p className="text-2xl font-bold text-coral">{counts.missed}</p>
-                  <p className="text-muted">No</p>
+                  <p className="text-muted">Not yet</p>
                 </div>
                 <div className="rounded-2xl bg-sunny-soft p-3">
                   <p className="text-xl" aria-hidden>⏰</p>

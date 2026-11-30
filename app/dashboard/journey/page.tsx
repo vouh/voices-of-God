@@ -84,7 +84,7 @@ export default async function JourneyPage() {
           <div className="h-full rounded-full bg-white" style={{ width: `${p.overall.pct}%` }} />
         </div>
         <p className="mt-3 text-xs text-white/85">
-          Each activity is 0% until you answer Yes, then 100%. Daily habits count once per day. &ldquo;So far&rdquo; only counts
+          Each activity is 0% until you mark it Done, then 100%. Daily habits count once per day. &ldquo;So far&rdquo; only counts
           what has already been due.
         </p>
       </section>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/cron-auth";
 import { prisma } from "@/lib/prisma";
 import { sendDigestEmail, type DigestSection } from "@/lib/email/resend";
 import {
@@ -29,12 +30,6 @@ export const maxDuration = 60;
  */
 const SLOT_WINDOW_MIN = 15;
 
-function authorized(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const header = request.headers.get("authorization");
-  return header === `Bearer ${secret}`;
-}
 
 function isDue(time: string, minutesNow: number) {
   const parsed = parseHHMM(time);
@@ -52,7 +47,7 @@ function isDue(time: string, minutesNow: number) {
  * Times are set in /admin and documented in docs/REMINDERS.md.
  */
 export async function GET(request: Request) {
-  if (!authorized(request)) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

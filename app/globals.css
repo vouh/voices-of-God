@@ -7,6 +7,9 @@
   No dark mode — colors must always match the mock.
 */
 :root {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-body: "Source Sans 3", system-ui, sans-serif;
+
   --ink: #3c5d6c;
   --parchment: #ffffff;
   --sand: #d5e0e3;

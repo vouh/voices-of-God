@@ -20,6 +20,11 @@ const ACCENT = {
     ring: "border-[#F9C87C]/50",
     yes: "bg-[#F9C87C] text-[#603f10] hover:brightness-105",
   },
+  ocean: {
+    check: "bg-[#00B5AD] border-[#00B5AD]",
+    ring: "border-[#00B5AD]/40",
+    yes: "bg-[#00B5AD] hover:brightness-105",
+  },
 } as const;
 
 /**

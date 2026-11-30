@@ -34,8 +34,8 @@ const config: Config = {
         sidebar: "rgb(var(--c-sidebar) / <alpha-value>)",
       },
       fontFamily: {
-        display: ["var(--font-display)", "Georgia", "serif"],
-        body: ["var(--font-body)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)"],
+        body: ["var(--font-body)"],
       },
     },
   },

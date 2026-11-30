@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { PasswordInput } from "@/components/PasswordInput";
 
 type Props = {
   action: (formData: FormData) => Promise<void>;
@@ -34,37 +35,25 @@ export function PasswordForm({ action, submitLabel }: Props) {
         });
       }}
     >
-      <div>
-        <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink/80">
-          New password
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          required
-          minLength={10}
-          autoComplete="new-password"
-          className="w-full rounded-lg border border-sand bg-white/80 px-4 py-3 text-ink outline-none ring-olive/30 focus:ring-2"
-        />
-      </div>
-      <div>
-        <label htmlFor="confirm" className="mb-1.5 block text-sm font-medium text-ink/80">
-          Confirm password
-        </label>
-        <input
-          id="confirm"
-          name="confirm"
-          type="password"
-          required
-          minLength={10}
-          autoComplete="new-password"
-          className="w-full rounded-lg border border-sand bg-white/80 px-4 py-3 text-ink outline-none ring-olive/30 focus:ring-2"
-        />
-      </div>
+      <PasswordInput
+        id="password"
+        name="password"
+        label="New password"
+        required
+        minLength={8}
+        autoComplete="new-password"
+      />
+      <PasswordInput
+        id="confirm"
+        name="confirm"
+        label="Confirm password"
+        required
+        minLength={8}
+        autoComplete="new-password"
+      />
 
       {error && (
-        <p className="rounded-lg bg-rose/10 px-3 py-2 text-sm text-rose" role="alert">
+        <p className="rounded-lg bg-coral-soft px-3 py-2 text-sm text-coral" role="alert">
           {error}
         </p>
       )}
@@ -72,7 +61,7 @@ export function PasswordForm({ action, submitLabel }: Props) {
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-lg bg-olive py-3 font-medium text-parchment transition hover:bg-olive-deep disabled:opacity-60"
+        className="w-full rounded-lg bg-lagoon py-3 font-medium text-white transition hover:brightness-105 disabled:opacity-60"
       >
         {pending ? "Saving…" : submitLabel}
       </button>

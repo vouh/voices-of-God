@@ -1,188 +1,207 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createClient, isAdminEmail } from "@/lib/supabase/server";
-import { prisma } from "@/lib/prisma";
-import { ensureProfile, signOut } from "@/app/actions";
-import { nairobiDateString, nairobiWeekday, programWeekNumber } from "@/lib/dates";
-import { TaskChecklist, type TaskRow } from "@/components/TaskChecklist";
-import { EnrollButtons } from "@/components/EnrollButtons";
+import { getMember } from "@/lib/member";
+import { memberProgress } from "@/lib/progress";
+import { todayItems } from "@/lib/today";
+import { formatLongDate, nairobiNow, weekName } from "@/lib/dates";
+import { DAY_NAMES, formatTime } from "@/lib/schedule";
+import { TaskChecklist } from "@/components/TaskChecklist";
+import { Card, ColorPanel, Pill, ProgressBar, ProgressRing, StatTile } from "@/components/app/ui";
 
-export default async function DashboardPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+function greeting() {
+  const h = nairobiNow().getUTCHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
 
-  const profile = await ensureProfile();
-  if (!profile.username) redirect("/onboarding");
+export default async function TodayPage() {
+  const m = await getMember();
+  const window = { start: m.program.start, end: m.program.end };
+  const [today, journey] = await Promise.all([
+    todayItems(m.user.id, { cat1: m.cat1, cat2: m.cat2 }, window),
+    memberProgress(m),
+  ]);
 
-  const today = nairobiDateString();
-  const weekday = nairobiWeekday();
-  const programs = await prisma.program.findMany({ orderBy: { sort_order: "asc" } });
-  const enrollments = await prisma.enrollment.findMany({
-    where: { user_id: user.id, is_active: true },
-    include: { program: true },
-  });
+  const answered = (items: typeof today.cat1) => items.filter((i) => i.status != null).length;
+  const doneCount = (items: typeof today.cat1) => items.filter((i) => i.status === "done").length;
+  const all = [...today.mandatory, ...today.cat1Weekly, ...today.cat2];
+  const ring = all.length ? answered(all) / all.length : 0;
 
-  const enrolledIds = new Set(enrollments.map((e) => e.program_id));
+  // Next meeting later today or later this week (inside the programme window)
+  const now = nairobiNow();
+  const nowHHMM = `${String(now.getUTCHours()).padStart(2, "0")}:${String(now.getUTCMinutes()).padStart(2, "0")}`;
+  const next = m.meetings
+    .filter((x) => x.day_of_week > m.weekday || (x.day_of_week === m.weekday && x.end_time > nowHHMM))
+    .sort((a, b) => a.day_of_week - b.day_of_week || a.start_time.localeCompare(b.start_time))[0];
 
-  const sections: {
-    programTitle: string;
-    week: number;
-    tasks: TaskRow[];
-    missedCount: number;
-  }[] = [];
-
-  for (const enr of enrollments) {
-    const week = programWeekNumber(enr.start_date);
-    const tasks = await prisma.task.findMany({
-      where: {
-        program_id: enr.program_id,
-        is_active: true,
-        OR: [
-          { kind: "daily", week_number: null },
-          { kind: "daily", week_number: week },
-          {
-            kind: "weekly",
-            week_number: week,
-            OR: [{ day_of_week: null }, { day_of_week: weekday }],
-          },
-          {
-            kind: "group",
-            week_number: week,
-            OR: [{ day_of_week: null }, { day_of_week: weekday }],
-          },
-        ],
-      },
-      orderBy: [{ sort_order: "asc" }, { title: "asc" }],
-    });
-
-    const completions = await prisma.completion.findMany({
-      where: {
-        user_id: user.id,
-        for_date: new Date(today),
-        task_id: { in: tasks.map((t) => t.id) },
-      },
-    });
-    const byTask = new Map(completions.map((c) => [c.task_id, c.status]));
-
-    const rows: TaskRow[] = tasks.map((t) => ({
-      id: t.id,
-      title: t.title,
-      description: t.description,
-      duration_min: t.duration_min,
-      scheduled_time: t.scheduled_time,
-      kind: t.kind,
-      status: byTask.get(t.id) ?? null,
-    }));
-
-    const programTaskIds = await prisma.task.findMany({
-      where: { program_id: enr.program_id },
-      select: { id: true },
-    });
-    const missedCount = await prisma.completion.count({
-      where: {
-        user_id: user.id,
-        status: "missed",
-        task_id: { in: programTaskIds.map((t) => t.id) },
-      },
-    });
-
-    sections.push({
-      programTitle: enr.program.title,
-      week,
-      tasks: rows,
-      missedCount,
-    });
-  }
+  const dateLabel = formatLongDate(m.today);
+  const dayLabel =
+    m.program.dayNumber < 1
+      ? `Starts ${m.program.start}`
+      : m.program.dayNumber > m.program.totalDays
+        ? "Journey complete"
+        : `Day ${m.program.dayNumber} of ${m.program.totalDays}`;
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl px-6 py-10">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="font-display text-xl font-semibold text-olive-deep">Voices of God</p>
-          <h1 className="mt-2 font-display text-3xl font-semibold text-ink">
-            Welcome {profile.username}
-          </h1>
-          <p className="mt-1 text-sm text-mist">{today} · stay consistent, not perfect</p>
-        </div>
-        <div className="flex gap-2">
-          {isAdminEmail(user.email) && (
-            <Link
-              href="/admin"
-              className="rounded-lg border border-sand bg-white/70 px-3 py-2 text-sm text-ink hover:bg-white"
-            >
-              Admin
-            </Link>
-          )}
-          <form action={signOut}>
-            <button
-              type="submit"
-              className="rounded-lg border border-sand bg-white/70 px-3 py-2 text-sm text-ink hover:bg-white"
-            >
-              Log out
-            </button>
-          </form>
-        </div>
-      </header>
-
-      {enrollments.length === 0 ? (
-        <section className="mt-12">
-          <h2 className="font-display text-2xl font-semibold text-ink">Choose your track</h2>
-          <p className="mt-2 text-ink/70">
-            Join Category 1, Category 2, or both. Reminders cover daily habits and weekly
-            activities.
-          </p>
-          <div className="mt-6">
-            <EnrollButtons
-              programs={programs.map((p) => ({
-                id: p.id,
-                title: p.title,
-                description: p.description,
-                enrolled: enrolledIds.has(p.id),
-              }))}
-            />
+    <div className="space-y-5">
+      {/* Hero */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-ocean via-[#1f9bd1] to-lagoon p-5 text-white shadow-lg md:p-7">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-sunny/25" />
+        <div className="relative flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-white/85">
+              {greeting()} · {dateLabel}
+            </p>
+            <h1 className="mt-0.5 truncate text-2xl font-bold md:text-3xl">{m.profile.username}</h1>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+              <span className="rounded-full bg-white/20 px-2.5 py-1">{dayLabel}</span>
+              {m.cat1 && (
+                <span className="rounded-full bg-white/20 px-2.5 py-1">
+                  {weekName(m.cat1.week)} · {m.cat1.weekRange}
+                </span>
+              )}
+            </div>
+            {today.pending.length > 0 ? (
+              <Link
+                href="/check-in"
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-ocean shadow-sm hover:bg-white/90"
+              >
+                Check in · {today.pending.length} to answer →
+              </Link>
+            ) : all.length > 0 ? (
+              <p className="mt-4 text-sm font-semibold text-white/95">All of today&rsquo;s activities are answered. 🙌</p>
+            ) : null}
           </div>
-        </section>
-      ) : (
-        <>
-          {programs.some((p) => !enrolledIds.has(p.id)) && (
-            <section className="mt-10">
-              <h2 className="mb-4 font-display text-xl font-semibold text-ink">
-                Add another track
-              </h2>
-              <EnrollButtons
-                programs={programs.map((p) => ({
-                  id: p.id,
-                  title: p.title,
-                  description: p.description,
-                  enrolled: enrolledIds.has(p.id),
-                }))}
-              />
-            </section>
-          )}
+          <ProgressRing value={ring} label="Today's activities answered" />
+        </div>
+      </section>
 
-          {sections.map((section) => (
-            <section key={section.programTitle} className="mt-12">
-              <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-2xl font-semibold text-ink">
-                    {section.programTitle}
-                  </h2>
-                  <p className="text-sm text-mist">
-                    Week {section.week} of 4 · Did you do these today?
-                  </p>
-                </div>
-                <p className="rounded-full bg-rose/10 px-3 py-1 text-xs font-medium text-rose">
-                  Missed total: {section.missedCount}
-                </p>
-              </div>
-              <TaskChecklist tasks={section.tasks} />
-            </section>
-          ))}
-        </>
+      {!m.program.open && (
+        <p className="rounded-2xl bg-sunny-soft px-4 py-3 text-sm font-medium text-sunny-ink">
+          The journey runs {m.program.start} → {m.program.end}. There are no activities to answer outside those dates.
+        </p>
       )}
-    </main>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile
+          tone="sunny"
+          label="Daily habits"
+          value={`${doneCount(today.mandatory)}/${today.mandatory.length}`}
+          hint="mandatory · every day"
+        />
+        <StatTile
+          tone="coral"
+          label="Cat 1 today"
+          value={`${doneCount(today.cat1Weekly)}/${today.cat1Weekly.length}`}
+          hint="weekly & group"
+        />
+        <StatTile
+          tone="lagoon"
+          label="This week"
+          value={`${doneCount(today.cat2)}/${today.cat2.length}`}
+          hint="Category 2 done"
+        />
+        <StatTile tone="ocean" label="Journey" value={`${journey.overall.pct}%`} hint="of all activities" />
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-5">
+        <div className="space-y-5 lg:col-span-3">
+          <Card
+            title="Mandatory daily habits"
+            tone="sunny"
+            action={<Pill tone="sunny">Every day</Pill>}
+          >
+            <p className="-mt-2 mb-3 text-sm text-muted">
+              Prayer, Bible, worship — answer these each day. They reset at midnight and stay in
+              your journey progress.
+            </p>
+            <TaskChecklist
+              tasks={today.mandatory}
+              accent="sunny"
+              emptyText="No mandatory daily habits set up yet."
+            />
+          </Card>
+
+          <Card
+            title="Today · Category 1 extras"
+            tone="coral"
+            action={m.cat1 && <Pill tone="coral">{weekName(m.cat1.week)}</Pill>}
+          >
+            <TaskChecklist
+              tasks={today.cat1Weekly}
+              accent="coral"
+              emptyText="No other Category 1 activities today."
+            />
+          </Card>
+
+          <Card
+            title="This week · Category 2"
+            tone="lagoon"
+            action={m.cat2 && <Pill tone="lagoon">{weekName(m.cat2.week)}</Pill>}
+          >
+            <TaskChecklist tasks={today.cat2} accent="lagoon" emptyText="No Category 2 checkpoints this week." />
+          </Card>
+          <p className="px-1 text-xs text-muted">
+            Answers are final. Daily habits and day activities clear at midnight; weekly checkpoints
+            stay open until Sunday. All of them count toward your journey %.
+          </p>
+        </div>
+
+        <div className="space-y-5 lg:col-span-2">
+          <Card title="Your progress" tone="ocean">
+            <div className="flex items-end justify-between">
+              <p className="text-sm font-semibold text-muted">Whole journey</p>
+              <p className="text-3xl font-bold text-navy tabular-nums">{journey.overall.pct}%</p>
+            </div>
+            <div className="mt-2">
+              <ProgressBar value={journey.overall.pct} tone="ocean" label="Whole journey progress" />
+            </div>
+            <ul className="mt-4 space-y-3 text-sm">
+              {[
+                { label: "Category 1", value: journey.cat1?.pct, tone: "coral" as const },
+                { label: "Category 2", value: journey.cat2?.pct, tone: "lagoon" as const },
+              ]
+                .filter((r) => r.value != null)
+                .map((r) => (
+                  <li key={r.label}>
+                    <div className="mb-1 flex justify-between gap-2">
+                      <span className="text-muted">{r.label}</span>
+                      <span className="font-bold text-navy tabular-nums">{r.value}%</span>
+                    </div>
+                    <ProgressBar value={r.value!} tone={r.tone} size="sm" label={`${r.label} progress`} />
+                  </li>
+                ))}
+            </ul>
+            <div className="mt-4 flex gap-4 text-sm font-semibold">
+              <Link href="/dashboard/journey" className="text-ocean hover:underline">
+                My journey →
+              </Link>
+              <Link href="/dashboard/plan" className="text-ocean hover:underline">
+                Full plan →
+              </Link>
+            </div>
+          </Card>
+
+          <ColorPanel tone="coral" title="Next meeting">
+            {next ? (
+              <>
+                <p className="text-2xl font-bold">{next.day_of_week === m.weekday ? "Today" : DAY_NAMES[next.day_of_week]}</p>
+                <p className="text-lg font-semibold text-white/95">
+                  {formatTime(next.start_time)} – {formatTime(next.end_time)}
+                </p>
+                <p className="mt-1 text-sm text-white/90">{next.title}</p>
+              </>
+            ) : (
+              <p className="text-lg font-semibold">No more meetings this week</p>
+            )}
+            <Link
+              href="/dashboard/meetings"
+              className="mt-4 inline-flex rounded-xl bg-white/25 px-3 py-2 text-sm font-bold hover:bg-white/35"
+            >
+              All meetings →
+            </Link>
+          </ColorPanel>
+        </div>
+      </div>
+    </div>
   );
 }

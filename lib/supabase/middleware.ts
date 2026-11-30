@@ -28,43 +28,51 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isAuthPage =
-    path.startsWith("/login") ||
-    path.startsWith("/signup") ||
-    path.startsWith("/forgot-password");
-  const isPasswordFlow =
-    path.startsWith("/change-password") || path.startsWith("/reset-password");
+
+  // Legacy auth routes → landing modals
+  const legacyToModal: Record<string, string> = {
+    "/login": "login",
+    "/signup": "signup",
+    "/forgot-password": "forgot",
+    "/reset-password": "reset",
+    "/change-password": "change-password",
+  };
+  if (legacyToModal[path]) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.searchParams.set("modal", legacyToModal[path]);
+    if (path === "/forgot-password" && request.nextUrl.searchParams.get("sent") === "1") {
+      url.searchParams.set("sent", "1");
+    }
+    if (path === "/forgot-password" && request.nextUrl.searchParams.get("error")) {
+      url.searchParams.set("error", request.nextUrl.searchParams.get("error")!);
+    }
+    return NextResponse.redirect(url);
+  }
+
   const isProtected =
     path.startsWith("/dashboard") ||
     path.startsWith("/onboarding") ||
-    path.startsWith("/admin") ||
-    path.startsWith("/change-password") ||
-    path.startsWith("/reset-password");
+    path.startsWith("/check-in") ||
+    path.startsWith("/admin");
 
   if (!user && isProtected) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = "/";
+    url.searchParams.set("modal", "login");
     return NextResponse.redirect(url);
   }
 
-  if (user && isAuthPage) {
-    const url = request.nextUrl.clone();
-    url.pathname =
-      user.user_metadata?.must_change_password === true
-        ? "/change-password"
-        : "/auth/post-login";
-    return NextResponse.redirect(url);
-  }
-
-  // Force seeded accounts (temp password) onto the change-password screen.
+  // Force temp-password accounts onto the landing change-password modal
   if (
     user &&
-    !isPasswordFlow &&
+    user.user_metadata?.must_change_password === true &&
     !path.startsWith("/auth/") &&
-    user.user_metadata?.must_change_password === true
+    !(path === "/" && request.nextUrl.searchParams.get("modal") === "change-password")
   ) {
     const url = request.nextUrl.clone();
-    url.pathname = "/change-password";
+    url.pathname = "/";
+    url.searchParams.set("modal", "change-password");
     return NextResponse.redirect(url);
   }
 

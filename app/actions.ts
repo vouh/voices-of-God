@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { createClient, createServiceClient, isAdminEmail } from "@/lib/supabase/server";
 import { sendPasswordResetEmail } from "@/lib/email/resend";
-import { nairobiDateString } from "@/lib/dates";
+import { mondayOf, nairobiDateString } from "@/lib/dates";
+import { loadUserToday } from "@/lib/today";
+import { normalizeTime, parseTimeList } from "@/lib/schedule";
 import type { CompletionStatus, TaskKind } from "@prisma/client";
 
 async function requireUser() {
@@ -14,6 +16,12 @@ async function requireUser() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user || !user.email) throw new Error("Not signed in");
+  return user;
+}
+
+async function requireAdmin() {
+  const user = await requireUser();
+  if (!isAdminEmail(user.email)) throw new Error("Forbidden");
   return user;
 }
 
@@ -34,14 +42,51 @@ export async function ensureProfile() {
   });
 }
 
+const PASSWORD_RULES =
+  "Use at least 8 characters with 1 capital letter, 1 number, and 1 special character";
+
 function isStrongPassword(password: string) {
   return (
-    password.length >= 10 &&
+    password.length >= 8 &&
     /[A-Z]/.test(password) &&
-    /[a-z]/.test(password) &&
     /[0-9]/.test(password) &&
     /[^A-Za-z0-9]/.test(password)
   );
+}
+
+/**
+ * Creates an already-confirmed account so signup never sends an email.
+ * Email is only used for password reset. Returns an error message instead of
+ * throwing so the client sees it in production too.
+ */
+export async function signUpWithPassword(
+  email: string,
+  password: string
+): Promise<{ error?: string }> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail) return { error: "Email is required" };
+  if (!isStrongPassword(password)) return { error: PASSWORD_RULES };
+
+  const admin = createServiceClient();
+  const { data, error } = await admin.auth.admin.createUser({
+    email: cleanEmail,
+    password,
+    email_confirm: true,
+  });
+  if (error) {
+    return {
+      error: /already|registered|exists/i.test(error.message)
+        ? "An account with this email already exists — log in instead."
+        : error.message,
+    };
+  }
+
+  await prisma.profile.upsert({
+    where: { id: data.user.id },
+    create: { id: data.user.id, email: cleanEmail },
+    update: {},
+  });
+  return {};
 }
 
 export async function changePassword(formData: FormData) {
@@ -52,7 +97,7 @@ export async function changePassword(formData: FormData) {
   if (password !== confirm) throw new Error("Passwords do not match");
   if (!isStrongPassword(password)) {
     throw new Error(
-      "Use at least 10 characters with upper, lower, number, and symbol"
+      PASSWORD_RULES
     );
   }
 
@@ -69,7 +114,7 @@ export async function changePassword(formData: FormData) {
   });
 
   const profile = await prisma.profile.findUnique({ where: { id: user.id } });
-  redirect(profile?.username ? "/dashboard" : "/onboarding");
+  redirect(profile?.username ? "/check-in" : "/onboarding");
 }
 
 export async function requestPasswordReset(formData: FormData) {
@@ -85,7 +130,7 @@ export async function requestPasswordReset(formData: FormData) {
     type: "recovery",
     email,
     options: {
-      redirectTo: `${siteUrl}/auth/callback?next=/reset-password`,
+      redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent("/?modal=reset")}`,
     },
   });
 
@@ -97,7 +142,7 @@ export async function requestPasswordReset(formData: FormData) {
     });
   }
 
-  redirect("/forgot-password?sent=1");
+  redirect("/?modal=forgot&sent=1");
 }
 
 export async function updatePasswordFromReset(formData: FormData) {
@@ -107,7 +152,7 @@ export async function updatePasswordFromReset(formData: FormData) {
   if (password !== confirm) throw new Error("Passwords do not match");
   if (!isStrongPassword(password)) {
     throw new Error(
-      "Use at least 10 characters with upper, lower, number, and symbol"
+      PASSWORD_RULES
     );
   }
 
@@ -150,46 +195,36 @@ export async function saveUsername(formData: FormData) {
     update: { username, email: user.email! },
   });
 
-  redirect("/dashboard");
+  redirect("/check-in");
 }
 
-export async function enrollInProgram(programId: string) {
+/**
+ * Records Yes (done) or No (missed) for one of today's open activities.
+ * Answers are final — an activity can only be answered once (per day, or per week for
+ * weekly checkpoints / group sessions). Returns an error message instead of throwing.
+ */
+export async function answerTask(
+  taskId: string,
+  status: Extract<CompletionStatus, "done" | "missed">
+): Promise<{ error?: string }> {
   const user = await requireUser();
-  await ensureProfile();
-  const today = nairobiDateString();
-  await prisma.enrollment.upsert({
-    where: { user_id_program_id: { user_id: user.id, program_id: programId } },
-    create: {
-      user_id: user.id,
-      program_id: programId,
-      start_date: new Date(today),
-      is_active: true,
-    },
-    update: { is_active: true },
-  });
-  revalidatePath("/dashboard");
-}
+  if (status !== "done" && status !== "missed") return { error: "Invalid answer" };
 
-export async function answerTask(taskId: string, status: CompletionStatus) {
-  const user = await requireUser();
-  const forDate = new Date(nairobiDateString());
-  await prisma.completion.upsert({
-    where: {
-      user_id_task_id_for_date: {
-        user_id: user.id,
-        task_id: taskId,
-        for_date: forDate,
-      },
-    },
-    create: {
-      user_id: user.id,
-      task_id: taskId,
-      for_date: forDate,
-      status,
-    },
-    update: { status, answered_at: new Date() },
-  });
-  revalidatePath("/dashboard");
+  const { cat1, cat2 } = await loadUserToday(user.id);
+  const item = [...cat1, ...cat2].find((i) => i.id === taskId);
+  if (!item) return { error: "This activity isn't open today." };
+  if (item.status) return { error: "You've already answered this one." };
+
+  try {
+    await prisma.completion.create({
+      data: { user_id: user.id, task_id: taskId, for_date: new Date(nairobiDateString()), status },
+    });
+  } catch {
+    return { error: "You've already answered this one." };
+  }
+  revalidatePath("/dashboard", "layout");
+  revalidatePath("/check-in");
+  return {};
 }
 
 export async function signOut() {
@@ -199,8 +234,7 @@ export async function signOut() {
 }
 
 export async function adminUpsertTask(formData: FormData) {
-  const user = await requireUser();
-  if (!isAdminEmail(user.email)) throw new Error("Forbidden");
+  await requireAdmin();
 
   const id = String(formData.get("id") ?? "") || undefined;
   const program_id = String(formData.get("program_id"));
@@ -238,8 +272,102 @@ export async function adminUpsertTask(formData: FormData) {
 }
 
 export async function adminDeleteTask(taskId: string) {
-  const user = await requireUser();
-  if (!isAdminEmail(user.email)) throw new Error("Forbidden");
+  await requireAdmin();
   await prisma.task.delete({ where: { id: taskId } });
   revalidatePath("/admin");
+}
+
+export async function adminSaveReminderSettings(formData: FormData) {
+  await requireAdmin();
+  const cat1Raw = String(formData.get("cat1_times") ?? "").trim();
+  const cat2Raw = String(formData.get("cat2_times") ?? "").trim();
+  const meetingRaw = String(formData.get("meeting_reminder_time") ?? "").trim();
+  const startRaw = String(formData.get("program_start") ?? "").trim();
+  const endRaw = String(formData.get("program_end") ?? "").trim();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startRaw) || !/^\d{4}-\d{2}-\d{2}$/.test(endRaw)) {
+    throw new Error("Program dates must be YYYY-MM-DD");
+  }
+  if (endRaw < startRaw) throw new Error("End date must be on or after start date");
+
+  // Weeks run Monday → Sunday, so week 1 starts on a Monday. The end date is kept
+  // as entered — the final (wrap-up) week may be short.
+  const program_start = mondayOf(startRaw);
+  const program_end = new Date(endRaw);
+
+  const existing = await prisma.reminderSettings.findUnique({ where: { id: "default" } });
+  const cat1 = cat1Raw
+    ? parseTimeList(cat1Raw)
+    : existing?.cat1_times ?? ["06:00", "12:00", "18:00", "00:00"];
+  const cat2 = cat2Raw
+    ? parseTimeList(cat2Raw)
+    : existing?.cat2_times ?? ["08:00", "12:00", "18:00"];
+  const meeting = meetingRaw
+    ? normalizeTime(meetingRaw)
+    : existing?.meeting_reminder_time ?? "18:00";
+
+  if (!cat1 || !cat2 || !meeting) {
+    throw new Error("Times must be HH:MM in 24-hour format, e.g. 06:00, 18:00");
+  }
+
+  await prisma.reminderSettings.upsert({
+    where: { id: "default" },
+    create: {
+      id: "default",
+      program_start,
+      program_end,
+      cat1_times: cat1,
+      cat2_times: cat2,
+      meeting_reminder_time: meeting,
+    },
+    update: {
+      program_start,
+      program_end,
+      cat1_times: cat1,
+      cat2_times: cat2,
+      meeting_reminder_time: meeting,
+    },
+  });
+
+  // Keep all active enrollments on the shared cohort start.
+  await prisma.enrollment.updateMany({
+    where: { is_active: true },
+    data: { start_date: program_start },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+}
+
+export async function adminUpsertMeeting(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "") || undefined;
+  const title = String(formData.get("title") ?? "").trim() || "Weekly session";
+  const day_of_week = Number(formData.get("day_of_week"));
+  const start_time = normalizeTime(String(formData.get("start_time") ?? ""));
+  const end_time = normalizeTime(String(formData.get("end_time") ?? ""));
+  const is_active = formData.get("is_active") === "on";
+  const weekRaw = String(formData.get("week_number") ?? "");
+  const week_number = weekRaw ? Number(weekRaw) : null;
+
+  if (!(day_of_week >= 1 && day_of_week <= 7)) throw new Error("Pick a day");
+  if (week_number != null && !(week_number >= 1 && week_number <= 5)) throw new Error("Pick a week");
+  if (!start_time || !end_time) throw new Error("Times must be HH:MM, e.g. 21:00");
+  if (end_time <= start_time) throw new Error("End time must be after start time");
+
+  const data = { title, day_of_week, week_number, start_time, end_time, is_active };
+  if (id) {
+    await prisma.meeting.update({ where: { id }, data });
+  } else {
+    await prisma.meeting.create({ data });
+  }
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+}
+
+export async function adminDeleteMeeting(meetingId: string) {
+  await requireAdmin();
+  await prisma.meeting.delete({ where: { id: meetingId } });
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
 }

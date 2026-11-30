@@ -21,7 +21,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="light" suppressHydrationWarning>
+      <head>
+        {/* Always light + colorful; clear any old dark preference. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{localStorage.setItem("vog-theme","light");document.documentElement.classList.remove("dark");document.documentElement.classList.add("light");}catch(e){}`,
+          }}
+        />
+      </head>
       <body className={`${display.variable} ${body.variable} font-body antialiased`}>
         {children}
       </body>

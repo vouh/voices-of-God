@@ -2,12 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { signUpWithPassword } from "@/app/actions";
+import type { LandingModal } from "@/components/LandingPage";
+import { PasswordInput } from "@/components/PasswordInput";
 
 type Mode = "login" | "signup";
 
-export function AuthForm({ mode }: { mode: Mode }) {
+type Props = {
+  mode: Mode;
+  onSwitch?: (modal: Extract<LandingModal, "login" | "signup" | "forgot">) => void;
+};
+
+export function AuthForm({ mode, onSwitch }: Props) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -24,14 +31,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
     try {
       if (mode === "signup") {
-        const { data, error: err } = await supabase.auth.signUp({ email, password });
+        const result = await signUpWithPassword(email, password);
+        if (result.error) throw new Error(result.error);
+        const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
-        if (data.session) {
-          router.push("/onboarding");
-          router.refresh();
-          return;
-        }
-        setMessage("Check your email to confirm your account, then log in.");
+        router.push("/auth/post-login");
+        router.refresh();
       } else {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
@@ -46,9 +51,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto w-full max-w-md space-y-5">
+    <form onSubmit={onSubmit} className="w-full space-y-5">
       <div>
-        <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-ink/80">
+        <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-navy/80">
           Email
         </label>
         <input
@@ -58,67 +63,76 @@ export function AuthForm({ mode }: { mode: Mode }) {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded-lg border border-sand bg-white/80 px-4 py-3 text-ink outline-none ring-olive/30 focus:ring-2"
+          className="w-full rounded-lg border border-sand bg-white px-4 py-3 text-navy outline-none ring-lagoon/30 focus:ring-2"
         />
       </div>
-      <div>
-        <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink/80">
-          Password
-        </label>
-        <input
-          id="password"
-          type="password"
-          required
-          minLength={6}
-          autoComplete={mode === "signup" ? "new-password" : "current-password"}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full rounded-lg border border-sand bg-white/80 px-4 py-3 text-ink outline-none ring-olive/30 focus:ring-2"
-        />
-      </div>
+      <PasswordInput
+        id="password"
+        label="Password"
+        required
+        minLength={mode === "signup" ? 8 : 6}
+        autoComplete={mode === "signup" ? "new-password" : "current-password"}
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+
+      {mode === "signup" && (
+        <p className="-mt-3 text-xs text-muted">
+          At least 8 characters, 1 capital, 1 number, 1 special character.
+        </p>
+      )}
 
       {error && (
-        <p className="rounded-lg bg-rose/10 px-3 py-2 text-sm text-rose" role="alert">
+        <p className="rounded-lg bg-coral-soft px-3 py-2 text-sm text-coral" role="alert">
           {error}
         </p>
       )}
       {message && (
-        <p className="rounded-lg bg-olive/10 px-3 py-2 text-sm text-olive-deep">{message}</p>
+        <p className="rounded-lg bg-lagoon-soft px-3 py-2 text-sm text-lagoon">{message}</p>
       )}
 
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-lg bg-olive py-3 font-medium text-parchment transition hover:bg-olive-deep disabled:opacity-60"
+        className="w-full rounded-lg bg-lagoon py-3 font-medium text-white transition hover:brightness-105 disabled:opacity-60"
       >
         {loading ? "Please wait…" : mode === "signup" ? "Create account" : "Log in"}
       </button>
 
       {mode === "login" && (
-        <p className="text-center text-sm text-mist">
-          <Link
-            href="/forgot-password"
-            className="font-medium text-olive underline-offset-2 hover:underline"
+        <p className="text-center text-sm text-muted">
+          <button
+            type="button"
+            onClick={() => onSwitch?.("forgot")}
+            className="font-medium text-lagoon underline-offset-2 hover:underline"
           >
             Forgot password?
-          </Link>
+          </button>
         </p>
       )}
 
-      <p className="text-center text-sm text-mist">
+      <p className="text-center text-sm text-muted">
         {mode === "signup" ? (
           <>
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-olive underline-offset-2 hover:underline">
+            <button
+              type="button"
+              onClick={() => onSwitch?.("login")}
+              className="font-medium text-lagoon underline-offset-2 hover:underline"
+            >
               Log in
-            </Link>
+            </button>
           </>
         ) : (
           <>
             New here?{" "}
-            <Link href="/signup" className="font-medium text-olive underline-offset-2 hover:underline">
+            <button
+              type="button"
+              onClick={() => onSwitch?.("signup")}
+              className="font-medium text-lagoon underline-offset-2 hover:underline"
+            >
               Create account
-            </Link>
+            </button>
           </>
         )}
       </p>

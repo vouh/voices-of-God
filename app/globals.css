@@ -2,26 +2,68 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+  Fixed light palette from the reference dashboard image.
+  No dark mode — colors must always match the mock.
+*/
 :root {
-  --ink: #1a2332;
-  --parchment: #f7f1e8;
-  --sand: #e8dcc8;
-  --olive: #3d5a45;
-  --olive-deep: #2a3f31;
-  --gold: #c4a35a;
-  --mist: #8a9a8e;
+  --ink: #3c5d6c;
+  --parchment: #ffffff;
+  --sand: #d5e0e3;
+  --olive: #26c2a3;
+  --olive-deep: #1a9e84;
+  --gold: #f9c87c;
+  --gold-soft: #ffd9a0;
+  --mist: #8aa0ab;
+  --rose: #ff8a71;
+
+  --c-canvas: 224 224 224;
+  --c-surface: 255 255 255;
+  --c-strong: 60 93 108;
+  --c-muted: 122 147 158;
+  --c-orange: 255 138 113;
+  --c-orange-soft: 255 232 226;
+  --c-green: 38 194 163;
+  --c-green-soft: 214 245 237;
+  --c-yellow: 249 200 124;
+  --c-yellow-soft: 255 243 220;
+  --c-yellow-ink: 96 64 16;
+  --c-blue: 0 181 173;
+  --c-blue-soft: 210 244 242;
+  --c-sidebar: 60 93 108;
 }
 
 html {
   scroll-behavior: smooth;
+  color-scheme: light;
+}
+
+/* Kill any leftover dark class from older builds */
+html.dark {
+  color-scheme: light;
+  --ink: #3c5d6c;
+  --parchment: #ffffff;
+  --sand: #d5e0e3;
+  --mist: #8aa0ab;
+  --c-canvas: 224 224 224;
+  --c-surface: 255 255 255;
+  --c-strong: 60 93 108;
+  --c-muted: 122 147 158;
+  --c-orange: 255 138 113;
+  --c-orange-soft: 255 232 226;
+  --c-green: 38 194 163;
+  --c-green-soft: 214 245 237;
+  --c-yellow: 249 200 124;
+  --c-yellow-soft: 255 243 220;
+  --c-yellow-ink: 96 64 16;
+  --c-blue: 0 181 173;
+  --c-blue-soft: 210 244 242;
+  --c-sidebar: 60 93 108;
 }
 
 body {
-  color: var(--ink);
-  background:
-    radial-gradient(ellipse 80% 50% at 10% -10%, rgba(61, 90, 69, 0.12), transparent),
-    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(196, 163, 90, 0.15), transparent),
-    var(--parchment);
+  color: #3c5d6c;
+  background: #e0e0e0;
   min-height: 100vh;
 }
 

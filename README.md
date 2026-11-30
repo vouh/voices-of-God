@@ -33,17 +33,21 @@ Seed creates the admin account with a temporary password and forces a stronger p
 
 `/forgot-password` generates a Supabase recovery link and emails it with **Resend** (same Resend setup as reminders).
 
-## Cron workers
+## Cron workers (Supabase only — not Vercel)
+
+Vercel Hobby rejects crons that run more than once per day. All jobs run from **Supabase pg_cron**:
 
 | Path | Schedule | Purpose |
 |------|----------|---------|
-| `/api/cron/reminders` | every minute | Task reminder emails |
-| `/api/cron/keepalive` | every 12 hours | Touches Postgres so Supabase does not pause a stagnant free project |
+| `/api/cron/reminders` | every minute | Combined reminder emails (`docs/REMINDERS.md`) |
+| `/api/cron/keepalive` | 06:00 & 18:00 UTC | Keeps free Supabase from pausing |
 
-Both require `Authorization: Bearer $CRON_SECRET`.
+Both require `Authorization: Bearer $CRON_SECRET`. Setup: run `supabase/cron-reminders.sql` in the Supabase SQL Editor after deploy (set site URL + `CRON_SECRET` in the file first).
+
+`vercel.json` has **no** crons.
 
 ## Deploy
 
 - Import this repo as its own Vercel project.
 - Add the same env vars; set `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL`.
-- On Hobby, minute crons may be limited — keep-alive still runs twice daily.
+- After the first production deploy, run `supabase/cron-reminders.sql` in the Supabase SQL Editor.

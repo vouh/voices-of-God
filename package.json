@@ -10,6 +10,7 @@
     "db:push": "prisma db push",
     "db:seed": "npx tsx prisma/seed.ts",
     "db:seed-admin": "npx tsx prisma/seed-admin.ts",
+    "db:sync-plan": "npx tsx prisma/sync-plan.ts",
     "db:validate": "prisma validate"
   },
   "dependencies": {

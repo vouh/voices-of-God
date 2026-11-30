@@ -19,6 +19,7 @@ model Profile {
   enrollments Enrollment[]
   completions Completion[]
   reminders   ReminderLog[]
+  digests     DigestLog[]
 
   @@map("profiles")
 }
@@ -120,4 +121,53 @@ model ReminderLog {
 
   @@unique([user_id, task_id, for_date, offset_minutes])
   @@map("reminder_logs")
+}
+
+/// Single row (id = "default"). Times are HH:MM in Africa/Nairobi. Editable in /admin.
+model ReminderSettings {
+  id                    String   @id @default("default")
+  /// Shared program window (Africa/Nairobi calendar dates). Admin can change.
+  program_start         DateTime @default(dbgenerated("'2026-11-30'::date")) @db.Date
+  program_end           DateTime @default(dbgenerated("'2026-12-30'::date")) @db.Date
+  /// Category 1 daily habit reminders
+  cat1_times            String[] @default(["06:00", "12:00", "18:00", "00:00"])
+  /// Category 2 weekly checkpoint reminders
+  cat2_times            String[] @default(["08:00", "12:00", "18:00"])
+  /// Daily "meetings this week" reminder
+  meeting_reminder_time String   @default("18:00")
+  updated_at            DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@map("reminder_settings")
+}
+
+/// Weekly Category 2 group meetings (default Fri/Sat/Sun 21:00–21:30).
+model Meeting {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String   @default("Weekly session")
+  /// 1=Mon … 7=Sun
+  day_of_week Int
+  /// null = every week; a number = only in that program week (e.g. 5 = wrap-up)
+  week_number Int?
+  start_time  String
+  end_time    String
+  sort_order  Int      @default(0)
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@map("meetings")
+}
+
+/// One combined reminder email per user, per day, per time slot.
+model DigestLog {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id  String   @db.Uuid
+  for_date DateTime @db.Date
+  slot     String
+  sent_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  user Profile @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, for_date, slot])
+  @@map("digest_logs")
 }

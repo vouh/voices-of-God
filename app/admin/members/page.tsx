@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/lib/member";
 import { getReminderSettings } from "@/lib/schedule";
 import { userProgress, type UserProgress } from "@/lib/progress";
 import { PageHeader, ProgressBar } from "@/components/app/ui";
@@ -16,6 +17,7 @@ function statusCounts(p: UserProgress) {
 
 /** Admin: everyone using the system and how far they've got. */
 export default async function AdminMembersPage() {
+  await requireAdminPage();
   const settings = await getReminderSettings();
   const window = { start: settings.program_start, end: settings.program_end };
 

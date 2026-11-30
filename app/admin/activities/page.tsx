@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/lib/member";
 import { adminDeleteTask, adminUpsertTask } from "@/app/actions";
 import { DAY_NAMES } from "@/lib/schedule";
 import { weekName } from "@/lib/dates";
@@ -7,6 +8,7 @@ import { PageHeader } from "@/components/app/ui";
 
 /** Admin: every Category 1 and 2 activity, grouped by week, plus "Add task". */
 export default async function AdminActivitiesPage() {
+  await requireAdminPage();
   const programs = await prisma.program.findMany({
     orderBy: { sort_order: "asc" },
     include: {

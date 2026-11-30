@@ -105,3 +105,10 @@ export const getMember = cache(async () => {
 });
 
 export type Member = Awaited<ReturnType<typeof getMember>>;
+
+/** For admin pages: stops before any data is loaded unless the viewer is an admin. */
+export async function requireAdminPage() {
+  const member = await getMember();
+  if (!member.isAdmin) redirect("/dashboard");
+  return member;
+}

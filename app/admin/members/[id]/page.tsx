@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireAdminPage } from "@/lib/member";
 import { getReminderSettings, CAT1_SLUG, CAT2_SLUG } from "@/lib/schedule";
 import { programWeekNumber } from "@/lib/dates";
 import { userProgress } from "@/lib/progress";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 
 /** Admin: one member's completed and uncompleted activities, week by week. */
 export default async function AdminMemberPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdminPage();
   const { id } = await params;
   const profile = await prisma.profile.findUnique({
     where: { id },

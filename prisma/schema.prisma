@@ -1,0 +1,123 @@
+// Voices of God — dedicated Supabase Postgres (new project, not Kelmon)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DIRECT_URL")
+}
+
+model Profile {
+  id                    String   @id @db.Uuid
+  email                 String
+  username              String?  @unique
+  must_change_password  Boolean  @default(false)
+  created_at            DateTime @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  enrollments Enrollment[]
+  completions Completion[]
+  reminders   ReminderLog[]
+
+  @@map("profiles")
+}
+
+model Program {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String   @unique
+  title       String
+  description String
+  sort_order  Int      @default(0)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  tasks       Task[]
+  enrollments Enrollment[]
+
+  @@map("programs")
+}
+
+model Task {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  program_id     String   @db.Uuid
+  week_number    Int?
+  /// 1=Mon … 7=Sun; null = every day or whole-week item
+  day_of_week    Int?
+  title          String
+  description    String?
+  duration_min   Int?
+  /// Local time HH:MM; null = mid-morning daily nudge
+  scheduled_time String?
+  kind           TaskKind @default(daily)
+  is_active      Boolean  @default(true)
+  sort_order     Int      @default(0)
+  remind_offsets Int[]    @default([30, 20, 5, 0])
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  program     Program       @relation(fields: [program_id], references: [id], onDelete: Cascade)
+  completions Completion[]
+  reminders   ReminderLog[]
+
+  @@index([program_id, week_number])
+  @@map("tasks")
+}
+
+enum TaskKind {
+  daily
+  weekly
+  group
+}
+
+model Enrollment {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String   @db.Uuid
+  program_id String   @db.Uuid
+  start_date DateTime @db.Date
+  timezone   String   @default("Africa/Nairobi")
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  user    Profile @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  program Program @relation(fields: [program_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, program_id])
+  @@map("enrollments")
+}
+
+model Completion {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id     String           @db.Uuid
+  task_id     String           @db.Uuid
+  for_date    DateTime         @db.Date
+  status      CompletionStatus
+  answered_at DateTime         @default(now()) @db.Timestamptz(6)
+
+  user Profile @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  task Task    @relation(fields: [task_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, task_id, for_date])
+  @@index([user_id, for_date])
+  @@map("completions")
+}
+
+enum CompletionStatus {
+  done
+  missed
+  skipped
+}
+
+model ReminderLog {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id        String   @db.Uuid
+  task_id        String   @db.Uuid
+  for_date       DateTime @db.Date
+  offset_minutes Int
+  sent_at        DateTime @default(now()) @db.Timestamptz(6)
+
+  user Profile @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  task Task    @relation(fields: [task_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, task_id, for_date, offset_minutes])
+  @@map("reminder_logs")
+}

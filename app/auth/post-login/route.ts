@@ -15,25 +15,40 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}/?modal=login`);
   }
 
-  let profile = await prisma.profile.findUnique({ where: { id: user.id } });
+  let profile = await prisma.profile.findUnique({ where: { id: user.id } }).catch(() => null);
   if (!profile) {
-    profile = await prisma.profile.create({
-      data: { id: user.id, email: user.email ?? "" },
-    });
+    profile = await prisma.profile
+      .create({
+        data: { id: user.id, email: user.email ?? "" },
+      })
+      .catch(() => null);
   }
 
   const mustChange =
-    profile.must_change_password || user.user_metadata?.must_change_password === true;
+    profile?.must_change_password || user.user_metadata?.must_change_password === true;
 
   if (mustChange) {
     return NextResponse.redirect(`${origin}/?modal=change-password`);
   }
-  if (!profile.username) {
+  if (!profile?.username) {
     return NextResponse.redirect(`${origin}/onboarding`);
   }
 
-  // Greet with a quick check-in when today's activities are still unanswered.
-  await ensureEnrollments(user.id);
-  const { pending } = await loadUserToday(user.id).catch(() => ({ pending: [] }));
-  return NextResponse.redirect(`${origin}${pending.length ? "/check-in" : "/dashboard"}`);
+  // Enroll + check-in routing — never block the user on the landing page if these fail.
+  try {
+    await ensureEnrollments(user.id);
+  } catch (err) {
+    console.error("post-login enrollments", err);
+  }
+
+  try {
+    const { pending } = await loadUserToday(user.id);
+    if (pending.length) {
+      return NextResponse.redirect(`${origin}/check-in`);
+    }
+  } catch (err) {
+    console.error("post-login today", err);
+  }
+
+  return NextResponse.redirect(`${origin}/dashboard`);
 }

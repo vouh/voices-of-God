@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { signUpWithPassword } from "@/app/actions";
 import type { LandingModal } from "@/components/LandingPage";
@@ -15,38 +14,41 @@ type Props = {
 };
 
 export function AuthForm({ mode, onSwitch }: Props) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setMessage(null);
     setLoading(true);
-    const supabase = createClient();
 
     try {
+      if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+        throw new Error("Sign-in is not configured yet. Please try again shortly.");
+      }
+
+      const supabase = createClient();
+
       if (mode === "signup") {
         const result = await signUpWithPassword(email, password);
         if (result.error) throw new Error(result.error);
-        const { error: err } = await supabase.auth.signInWithPassword({ email, password });
-        if (err) throw err;
-        router.push("/auth/post-login");
-        router.refresh();
-      } else {
-        const { error: err } = await supabase.auth.signInWithPassword({ email, password });
-        if (err) throw err;
-        router.push("/auth/post-login");
-        router.refresh();
       }
+
+      const { error: err } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (err) throw err;
+
+      // Full navigation so auth cookies are sent to /auth/post-login (soft
+      // router.push often races and leaves people stuck on the login modal).
+      window.location.assign("/auth/post-login");
+      return;
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Something went wrong";
       setError(/banned/i.test(msg) ? "This account has been disabled. Please contact the admin." : msg);
-    } finally {
       setLoading(false);
     }
   }
@@ -88,16 +90,19 @@ export function AuthForm({ mode, onSwitch }: Props) {
           {error}
         </p>
       )}
-      {message && (
-        <p className="rounded-lg bg-lagoon-soft px-3 py-2 text-sm text-lagoon">{message}</p>
-      )}
 
       <button
         type="submit"
         disabled={loading}
         className="w-full rounded-lg bg-lagoon py-3 font-medium text-white transition hover:brightness-105 disabled:opacity-60"
       >
-        {loading ? "Please wait…" : mode === "signup" ? "Create account" : "Log in"}
+        {loading
+          ? mode === "signup"
+            ? "Creating account…"
+            : "Signing in…"
+          : mode === "signup"
+            ? "Create account"
+            : "Log in"}
       </button>
 
       {mode === "login" && (

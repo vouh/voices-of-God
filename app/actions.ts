@@ -117,29 +117,39 @@ export async function changePassword(formData: FormData) {
   redirect(profile?.username ? "/check-in" : "/onboarding");
 }
 
-export async function requestPasswordReset(formData: FormData) {
+export async function requestPasswordReset(formData: FormData): Promise<{ error?: string }> {
   const email = String(formData.get("email") ?? "")
     .trim()
     .toLowerCase();
-  if (!email) throw new Error("Email is required");
+  if (!email) return { error: "Email is required" };
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const admin = createServiceClient();
+  const { getSiteUrl } = await import("@/lib/site-url");
+  const siteUrl = await getSiteUrl();
 
-  const { data, error } = await admin.auth.admin.generateLink({
-    type: "recovery",
-    email,
-    options: {
-      redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent("/?modal=reset")}`,
-    },
-  });
-
-  // Always show success to avoid email enumeration; only send when user exists.
-  if (!error && data?.properties?.action_link) {
-    await sendPasswordResetEmail({
-      to: email,
-      resetUrl: data.properties.action_link,
+  try {
+    const admin = createServiceClient();
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: "recovery",
+      email,
+      options: {
+        redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent("/?modal=reset")}`,
+      },
     });
+
+    // Always show success to avoid email enumeration; only send when user exists.
+    if (!error && data?.properties?.action_link) {
+      const sent = await sendPasswordResetEmail({
+        to: email,
+        resetUrl: data.properties.action_link,
+      });
+      if (!sent.ok) {
+        console.error("Resend password reset failed:", sent.error);
+        return { error: "Could not send the reset email. Please try again in a minute." };
+      }
+    }
+  } catch (err) {
+    console.error("requestPasswordReset", err);
+    return { error: "Password reset is temporarily unavailable. Please try again shortly." };
   }
 
   redirect("/?modal=forgot&sent=1");

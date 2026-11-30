@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { getPublicSiteUrlSync } from "@/lib/site-url";
 
 const apiKey = process.env.RESEND_API_KEY;
 export const resend = apiKey ? new Resend(apiKey) : null;
@@ -48,7 +49,7 @@ export async function sendDigestEmail(opts: {
           <p style="margin:0;font-size:16px;">Hello ${escapeHtml(opts.username)},</p>
           ${sectionsHtml}
           <p style="margin:28px 0 0;">
-            <a href="${process.env.NEXT_PUBLIC_SITE_URL}/dashboard"
+            <a href="${getPublicSiteUrlSync()}/dashboard"
                style="display:inline-block;background:#26c2a3;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-size:14px;">
               Open your dashboard
             </a>

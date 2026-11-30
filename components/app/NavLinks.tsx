@@ -7,7 +7,9 @@ type IconName = "today" | "plan" | "journey" | "meetings" | "admin" | "activitie
 
 export type NavItem = { href: string; label: string; icon: IconName };
 
-/** What every member sees. */
+export type Area = "member" | "admin";
+
+/** Member area (/dashboard). */
 export const MEMBER_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Today", icon: "today" },
   { href: "/dashboard/plan", label: "Plan", icon: "plan" },
@@ -15,15 +17,15 @@ export const MEMBER_ITEMS: NavItem[] = [
   { href: "/dashboard/meetings", label: "Meetings", icon: "meetings" },
 ];
 
-/** Admin-only area, kept separate from the member pages. */
+/** Admin area (/admin) — never mixed into the member menu. */
 export const ADMIN_ITEMS: NavItem[] = [
   { href: "/admin", label: "General", icon: "admin" },
   { href: "/admin/activities", label: "Activities", icon: "activities" },
   { href: "/admin/members", label: "Members", icon: "members" },
 ];
 
-export function navItems(isAdmin: boolean): NavItem[] {
-  return isAdmin ? [...MEMBER_ITEMS, { href: "/admin", label: "Settings", icon: "admin" }] : MEMBER_ITEMS;
+export function navItems(area: Area): NavItem[] {
+  return area === "admin" ? ADMIN_ITEMS : MEMBER_ITEMS;
 }
 
 function isActive(pathname: string, href: string) {
@@ -101,17 +103,14 @@ export function Icon({ name, className = "h-5 w-5" }: { name: IconName; classNam
 }
 
 /** Vertical links for the desktop sidebar. */
-export function SidebarNav({ isAdmin }: { isAdmin: boolean }) {
+export function SidebarNav({ area }: { area: Area }) {
   const pathname = usePathname();
   return (
     <nav className="space-y-1">
-      {[...MEMBER_ITEMS, ...(isAdmin ? ADMIN_ITEMS : [])].map((item, i) => {
+      {navItems(area).map((item) => {
         const active = isActive(pathname, item.href);
         return (
           <div key={item.href}>
-            {isAdmin && i === MEMBER_ITEMS.length && (
-              <p className="px-3 pb-1 pt-5 text-[11px] font-bold uppercase tracking-[0.16em] text-white/60">Settings</p>
-            )}
           <Link
             href={item.href}
             aria-current={active ? "page" : undefined}
@@ -132,18 +131,17 @@ export function SidebarNav({ isAdmin }: { isAdmin: boolean }) {
 }
 
 /** Fixed bottom tab bar for phones. */
-export function BottomNav({ isAdmin }: { isAdmin: boolean }) {
+export function BottomNav({ area }: { area: Area }) {
   const pathname = usePathname();
-  const items = navItems(isAdmin);
+  const items = navItems(area);
   return (
     <nav
       className="fixed inset-x-0 bottom-0 z-40 border-t border-navy/10 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       aria-label="Main"
     >
-      <ul className={`grid ${items.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+      <ul className={`grid ${items.length === 3 ? "grid-cols-3" : "grid-cols-4"}`}>
         {items.map((item) => {
-          const active =
-            item.href === "/admin" ? pathname.startsWith("/admin") : isActive(pathname, item.href);
+          const active = isActive(pathname, item.href);
           return (
             <li key={item.href}>
               <Link
@@ -166,31 +164,6 @@ export function BottomNav({ isAdmin }: { isAdmin: boolean }) {
           );
         })}
       </ul>
-    </nav>
-  );
-}
-
-/** Tabs at the top of every admin page (needed on phones, where the sidebar is hidden). */
-export function AdminTabs() {
-  const pathname = usePathname();
-  return (
-    <nav className="mb-6 flex gap-1 overflow-x-auto rounded-2xl bg-surface p-1 shadow-sm" aria-label="Settings">
-      {ADMIN_ITEMS.map((item) => {
-        const active = isActive(pathname, item.href);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition ${
-              active ? "bg-ocean text-white shadow-sm" : "text-muted hover:bg-canvas"
-            }`}
-          >
-            <Icon name={item.icon} className="h-4 w-4" />
-            {item.label}
-          </Link>
-        );
-      })}
     </nav>
   );
 }

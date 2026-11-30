@@ -5,6 +5,7 @@ export default async function MemberLayout({ children }: { children: React.React
   const member = await getMember();
   return (
     <AppShell
+      area="member"
       username={member.profile.username!}
       email={member.profile.email}
       isAdmin={member.isAdmin}

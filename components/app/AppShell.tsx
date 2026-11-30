@@ -1,7 +1,10 @@
 import { signOut } from "@/app/actions";
-import { BottomNav, SidebarNav } from "@/components/app/NavLinks";
+import Link from "next/link";
+import { BottomNav, SidebarNav, type Area } from "@/components/app/NavLinks";
 
 type Props = {
+  /** "member" for /dashboard pages, "admin" for /admin pages — each has its own menu. */
+  area: Area;
   username: string;
   email: string;
   isAdmin: boolean;
@@ -48,9 +51,36 @@ function LogoutButton({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/** Member area frame: sidebar on desktop, top bar + bottom tabs on phones. */
-export function AppShell({ username, email, isAdmin, children }: Props) {
+/** Only link between the two areas: members ↔ admin. */
+function SwitchArea({ area, compact = false }: { area: Area; compact?: boolean }) {
+  const toAdmin = area === "member";
+  const href = toAdmin ? "/admin" : "/dashboard";
+  const label = toAdmin ? "Admin panel" : "My dashboard";
+  if (compact) {
+    return (
+      <Link
+        href={href}
+        className="rounded-full bg-[#3C5D6C]/10 px-3 py-1.5 text-xs font-bold text-[#3C5D6C] hover:bg-[#3C5D6C]/15"
+      >
+        {label}
+      </Link>
+    );
+  }
+  return (
+    <Link
+      href={href}
+      className="mb-3 flex items-center justify-between rounded-xl border border-white/20 px-3 py-2.5 text-sm font-semibold text-white/90 transition hover:bg-white/10"
+    >
+      {label}
+      <span aria-hidden>→</span>
+    </Link>
+  );
+}
+
+/** App frame: sidebar on desktop, top bar + bottom tabs on phones. */
+export function AppShell({ area, username, email, isAdmin, children }: Props) {
   const initial = username.trim().charAt(0).toUpperCase() || "?";
+  const isAdminArea = area === "admin";
   return (
     <div className="min-h-screen bg-[#E0E0E0] text-[#3C5D6C]">
       {/* Desktop sidebar — slate from the reference image */}
@@ -59,12 +89,16 @@ export function AppShell({ username, email, isAdmin, children }: Props) {
           <LogoMark />
           <div>
             <p className="font-display text-xl font-semibold leading-none text-white">Voices of God</p>
-            <p className="mt-1 text-xs text-white/60">4 weeks + wrap-up</p>
+            <p className="mt-1 text-xs text-white/60">{isAdminArea ? "Admin panel" : "4 weeks + wrap-up"}</p>
           </div>
         </div>
         <div className="mt-10 flex-1">
-          <SidebarNav isAdmin={isAdmin} />
+          {isAdminArea && (
+            <p className="mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.16em] text-white/60">Admin</p>
+          )}
+          <SidebarNav area={area} />
         </div>
+        {isAdmin && <SwitchArea area={area} />}
         <div className="rounded-2xl bg-white/10 p-3">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F9C87C] font-bold text-[#603f10]">
@@ -85,9 +119,12 @@ export function AppShell({ username, email, isAdmin, children }: Props) {
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#3C5D6C]/10 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
         <div className="flex items-center gap-2.5">
           <LogoMark />
-          <p className="font-display text-lg font-semibold text-[#3C5D6C]">Voices of God</p>
+          <p className="font-display text-lg font-semibold text-[#3C5D6C]">
+            {isAdminArea ? "Admin" : "Voices of God"}
+          </p>
         </div>
         <div className="flex items-center gap-1">
+          {isAdmin && <SwitchArea area={area} compact />}
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F9C87C] text-sm font-bold text-[#603f10]">
             {initial}
           </span>
@@ -99,7 +136,7 @@ export function AppShell({ username, email, isAdmin, children }: Props) {
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
 
-      <BottomNav isAdmin={isAdmin} />
+      <BottomNav area={area} />
     </div>
   );
 }

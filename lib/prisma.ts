@@ -29,11 +29,16 @@ function databaseUrl() {
   }
 }
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    datasources: { db: { url: databaseUrl() } },
+function createPrisma() {
+  const url = databaseUrl();
+  return new PrismaClient({
+    // Only override when the env var exists — passing `url: undefined` makes Prisma
+    // throw at import time (e.g. during `next build` on Vercel).
+    ...(url ? { datasources: { db: { url } } } : {}),
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
+}
+
+export const prisma = globalForPrisma.prisma ?? createPrisma();
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;

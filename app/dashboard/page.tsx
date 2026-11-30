@@ -22,7 +22,7 @@ export default async function TodayPage() {
 
   const answered = (items: typeof today.cat1) => items.filter((i) => i.status != null).length;
   const doneCount = (items: typeof today.cat1) => items.filter((i) => i.status === "done").length;
-  const all = [...today.mandatory, ...today.cat1Weekly, ...today.cat2];
+  const all = [...today.mandatory, ...today.cat1Day, ...today.sessions, ...today.cat2];
   const ring = all.length ? answered(all) / all.length : 0;
 
   // Next meeting later today or later this week (inside the programme window)
@@ -90,15 +90,15 @@ export default async function TodayPage() {
         />
         <StatTile
           tone="coral"
-          label="Cat 1 today"
-          value={`${doneCount(today.cat1Weekly)}/${today.cat1Weekly.length}`}
-          hint="weekly & group"
+          label="Today's activity"
+          value={`${doneCount(today.cat1Day)}/${today.cat1Day.length}`}
+          hint="Category 1 · this day only"
         />
         <StatTile
           tone="lagoon"
-          label="This week"
-          value={`${doneCount(today.cat2)}/${today.cat2.length}`}
-          hint="Category 2 done"
+          label="Sessions"
+          value={`${doneCount(today.sessions)}/${today.sessions.length}`}
+          hint="online · today"
         />
         <StatTile tone="ocean" label="Journey" value={`${journey.overall.pct}%`} hint="of all activities" />
       </div>
@@ -111,8 +111,8 @@ export default async function TodayPage() {
             action={<Pill tone="sunny">Every day</Pill>}
           >
             <p className="-mt-2 mb-3 text-sm text-muted">
-              Prayer, Bible, worship — answer these each day. They reset at midnight and stay in
-              your journey progress.
+              Prayer, Bible, worship, evening prayer — same every day. Check yes/no; they reset after
+              midnight and stay tracked across the journey.
             </p>
             <TaskChecklist
               tasks={today.mandatory}
@@ -122,27 +122,44 @@ export default async function TodayPage() {
           </Card>
 
           <Card
-            title="Today · Category 1 extras"
+            title="Today · Category 1 activity"
             tone="coral"
             action={m.cat1 && <Pill tone="coral">{weekName(m.cat1.week)}</Pill>}
           >
+            <p className="-mt-2 mb-3 text-sm text-muted">
+              Extra for this weekday only. When the day ends it leaves Today (progress still counts).
+            </p>
             <TaskChecklist
-              tasks={today.cat1Weekly}
+              tasks={today.cat1Day}
               accent="coral"
-              emptyText="No other Category 1 activities today."
+              emptyText="No Category 1 day activity scheduled for today."
             />
           </Card>
+
+          {today.sessions.length > 0 && (
+            <Card title="Online sessions today" tone="ocean" action={<Pill tone="ocean">Check off</Pill>}>
+              <p className="-mt-2 mb-3 text-sm text-muted">
+                Category 1 sessions are usually Friday &amp; Saturday; Category 2 on Sunday (admin can
+                change days). Mark whether you attended.
+              </p>
+              <TaskChecklist tasks={today.sessions} accent="ocean" emptyText="No sessions today." />
+            </Card>
+          )}
 
           <Card
             title="This week · Category 2"
             tone="lagoon"
             action={m.cat2 && <Pill tone="lagoon">{weekName(m.cat2.week)}</Pill>}
           >
+            <p className="-mt-2 mb-3 text-sm text-muted">
+              Ministry checkpoints for the whole week. The Category 2 online session appears under
+              Sessions on its day.
+            </p>
             <TaskChecklist tasks={today.cat2} accent="lagoon" emptyText="No Category 2 checkpoints this week." />
           </Card>
           <p className="px-1 text-xs text-muted">
-            Answers are final. Daily habits and day activities clear at midnight; weekly checkpoints
-            stay open until Sunday. All of them count toward your journey %.
+            Answers are final. Mandatory habits and day/session items clear from Today at midnight;
+            Category 2 week checkpoints stay open until the week ends. All count toward your journey %.
           </p>
         </div>
 

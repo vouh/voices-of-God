@@ -47,10 +47,18 @@ const day = (d: number, title: string, mins: number, aliases?: string[]): PlanAc
   aliases,
 });
 
-const group = (title: string, description: string, aliases?: string[]): PlanActivity => ({
+/** Online group session on a fixed weekday (1=Mon … 7=Sun). Admin can retarget via Meetings. */
+const group = (
+  dayNum: number,
+  title: string,
+  description: string,
+  aliases?: string[]
+): PlanActivity => ({
   title,
   description,
+  day: dayNum,
   mins: 30,
+  time: "21:00",
   kind: "group",
   aliases,
 });
@@ -88,13 +96,15 @@ export const CATEGORY_1: PlanCategory = {
         day(6, "Read about a biblical character and their faith", 10),
         day(7, "Reflect on the week's spiritual lessons", 5),
         group(
+          5,
           "Group session 1 · Bible Learning",
-          "Knowing God, building a personal relationship with Him and understanding His Word.",
+          "Knowing God, building a personal relationship with Him and understanding His Word. Online · Friday.",
           ["Group · Bible Learning: Knowing God"]
         ),
         group(
+          6,
           "Group session 2 · Christian Conversations",
-          "Sharing personal experiences, discussing faith and encouraging one another.",
+          "Sharing personal experiences, discussing faith and encouraging one another. Online · Saturday.",
           ["Group · Christian Conversations: Sharing faith"]
         ),
       ],
@@ -117,13 +127,15 @@ export const CATEGORY_1: PlanCategory = {
         day(6, "Watch a short Christian documentary or movie segment", 15, ["Watch a short Christian documentary segment"]),
         day(7, "Write down one thing learned about Christianity", 5),
         group(
+          5,
           "Group session 1 · Bible Learning",
-          "Faith, salvation, grace, forgiveness and Christian identity.",
+          "Faith, salvation, grace, forgiveness and Christian identity. Online · Friday.",
           ["Group · Bible Learning: Faith, salvation, grace"]
         ),
         group(
+          6,
           "Group session 2 · Christian Conversations",
-          "Discussing questions about Christianity, sharing testimonies and learning from one another.",
+          "Discussing questions about Christianity, sharing testimonies and learning from one another. Online · Saturday.",
           ["Group · Christian Conversations: Questions & testimonies"]
         ),
       ],
@@ -146,13 +158,15 @@ export const CATEGORY_1: PlanCategory = {
         day(6, "Listen to a Christian testimony or teaching", 10),
         day(7, "Reflect on your behaviour and spiritual growth", 5),
         group(
+          5,
           "Group session 1 · Bible Learning",
-          "The Holy Spirit, spiritual gifts, worship and Christian character.",
+          "The Holy Spirit, spiritual gifts, worship and Christian character. Online · Friday.",
           ["Group · Bible Learning: Holy Spirit & character"]
         ),
         group(
+          6,
           "Group session 2 · Christian Conversations",
-          "Relationships, forgiveness, temptation, challenges young Christians face and living out Christian values.",
+          "Relationships, forgiveness, temptation, challenges young Christians face and living out Christian values. Online · Saturday.",
           ["Group · Christian Conversations: Living out values"]
         ),
       ],
@@ -179,13 +193,15 @@ export const CATEGORY_1: PlanCategory = {
           "Review the four weeks and set spiritual goals",
         ]),
         group(
+          5,
           "Group session 1 · Bible Learning",
-          "Spiritual maturity, Christian confidence, sharing your faith and handling questions about Christianity.",
+          "Spiritual maturity, Christian confidence, sharing your faith and handling questions about Christianity. Online · Friday.",
           ["Group · Bible Learning: Spiritual maturity & sharing faith"]
         ),
         group(
+          6,
           "Group session 2 · Christian Conversations",
-          "Personal testimonies, lessons learned, challenges experienced and plans for continued spiritual growth.",
+          "Personal testimonies, lessons learned, challenges experienced and plans for continued spiritual growth. Online · Saturday.",
           ["Group · Christian Conversations: Lessons & next steps"]
         ),
       ],
@@ -205,8 +221,9 @@ export const CATEGORY_1: PlanCategory = {
         day(2, "Share your testimony and encourage someone on the journey", 10),
         day(3, "Commit the new season to God — set your prayer rhythm and three spiritual goals", 10),
         group(
+          3,
           "Group session · Wrap-up",
-          "Celebrating growth and sharing testimonies from the journey.",
+          "Celebrating growth and sharing testimonies from the journey. Online · Wednesday.",
           ["Group · Wrap-up: celebrating growth and testimonies"]
         ),
       ],
@@ -251,8 +268,9 @@ export const CATEGORY_2: PlanCategory = {
           "Develop identity: name, logo, colours, slogan",
         ]),
         group(
+          7,
           "Group session · Vision and identity",
-          "Discuss and agree on the proposed vision, mission, purpose, target audience, core values and identity of VOICES OF GOD.",
+          "Discuss and agree on the proposed vision, mission, purpose, target audience, core values and identity of VOICES OF GOD. Online · Sunday.",
           ["Group session · Vision and identity"]
         ),
       ],
@@ -279,8 +297,9 @@ export const CATEGORY_2: PlanCategory = {
         todo("Establish rules, policies and leadership expectations", ["Establish rules, policies and expectations"]),
         todo("Develop accountability, communication and conflict-resolution guidelines"),
         group(
+          7,
           "Group session · Leadership and governance",
-          "Discuss leadership responsibilities, organisational structure, membership, decision-making, accountability and ministry policies.",
+          "Discuss leadership responsibilities, organisational structure, membership, decision-making, accountability and ministry policies. Online · Sunday.",
           ["Group session · Leadership and structure"]
         ),
       ],
@@ -312,8 +331,9 @@ export const CATEGORY_2: PlanCategory = {
           "Identify partnerships and networking",
         ]),
         group(
+          7,
           "Group session · Programmes and outreach",
-          "Discuss ministry activities, events, communication, content creation, marketing, public awareness and potential partnerships.",
+          "Discuss ministry activities, events, communication, content creation, marketing, public awareness and potential partnerships. Online · Sunday.",
           ["Group session · Programmes and presence"]
         ),
       ],
@@ -345,8 +365,9 @@ export const CATEGORY_2: PlanCategory = {
         todo("Discuss leadership development and volunteer training"),
         todo("Establish plans for long-term sustainability and continuity", ["Establish long-term sustainability plans"]),
         group(
+          7,
           "Group session · Operations and future growth",
-          "Discuss administration, financial management, resource management, monitoring, evaluation, expansion, leadership development and sustainability.",
+          "Discuss administration, financial management, resource management, monitoring, evaluation, expansion, leadership development and sustainability. Online · Sunday.",
           ["Group session · Operations and future growth"]
         ),
       ],
@@ -368,9 +389,12 @@ export const CATEGORY_2: PlanCategory = {
         todo("Finalise the vision, structure and programme documents"),
         todo("Agree on roles and a 90-day action plan"),
         todo("Plan the official launch and first public activity"),
-        group("Group session · Wrap-up and launch", "Final meeting: agree the foundation and the launch plan.", [
+        group(
+          3,
           "Group session · Wrap-up and launch",
-        ]),
+          "Final meeting: agree the foundation and the launch plan. Online · Wednesday.",
+          ["Group session · Wrap-up and launch"]
+        ),
       ],
       expectations: [
         "An agreed ministry foundation covering weeks 1–4.",

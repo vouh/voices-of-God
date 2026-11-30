@@ -8,13 +8,30 @@ export const DAY_SHORT = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const CAT1_SLUG = "category-1";
 export const CAT2_SLUG = "category-2";
 
-const DEFAULT_MEETINGS = [5, 6, 7].map((day, i) => ({
-  title: "Weekly session",
-  day_of_week: day,
-  start_time: "21:00",
-  end_time: "21:30",
-  sort_order: i + 1,
-}));
+/** Online sessions: Cat1 Bible Learning (Fri), Cat1 Conversations (Sat), Cat2 (Sun). Admin can retarget days. */
+export const DEFAULT_MEETINGS = [
+  {
+    title: "Category 1 · Bible Learning",
+    day_of_week: 5,
+    start_time: "21:00",
+    end_time: "21:30",
+    sort_order: 1,
+  },
+  {
+    title: "Category 1 · Christian Conversations",
+    day_of_week: 6,
+    start_time: "21:00",
+    end_time: "21:30",
+    sort_order: 2,
+  },
+  {
+    title: "Category 2 · Group session",
+    day_of_week: 7,
+    start_time: "21:00",
+    end_time: "21:30",
+    sort_order: 3,
+  },
+];
 
 /** Default cohort window (Nov has 30 days — not 31). */
 export const DEFAULT_PROGRAM_START = "2026-11-30";
@@ -133,7 +150,7 @@ export function buildWeekPlans(program: Program, tasks: Task[]): { everyDay: Tas
       items: inWeek.map((t) => ({
         title: t.title,
         detail:
-          program.slug === CAT1_SLUG && t.day_of_week
+          t.day_of_week
             ? DAY_NAMES[t.day_of_week]
             : t.kind === "group"
               ? "Group session"

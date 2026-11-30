@@ -104,8 +104,9 @@ export default async function AdminPage() {
         <div className="p-5 md:p-6">
         <h2 className="sr-only">Weekly meetings</h2>
         <p className="mt-1 text-sm text-muted">
-          Category 2 group sessions, repeated every week. Members see them on their dashboard and
-          in the daily meeting reminder, with that week&rsquo;s topic.
+          Online sessions by default: Category 1 Bible Learning (Fri), Category 1 Conversations
+          (Sat), Category 2 (Sun). Changing the day here also moves the matching check-in activity
+          so members only see it on that weekday. Members get them on Today and in meeting reminders.
         </p>
         <ul className="mt-4 space-y-3">
           {meetings.map((m) => (
@@ -145,7 +146,7 @@ export default async function AdminPage() {
           action={adminUpsertMeeting}
           className="mt-4 grid items-end gap-2 rounded-lg border border-dashed border-navy/20 p-3 sm:grid-cols-6"
         >
-          <MeetingFields title="Weekly session" week={null} day={5} start="21:00" end="21:30" active />
+          <MeetingFields title="Category 1 · Bible Learning" week={null} day={5} start="21:00" end="21:30" active />
           <button
             type="submit"
             className="rounded-xl border-2 border-lagoon px-3 py-2 text-sm font-bold text-lagoon hover:bg-lagoon-soft"

@@ -25,16 +25,24 @@ export type TodayItem = {
 type TrackLike = { enrollment: { start_date: Date }; program: Program & { tasks: Task[] } };
 
 /**
- * Activities open for answering today. Once a day ends its day-activities are gone
- * (answered or not); weekly checkpoints and group sessions stay until answered that week.
+ * Activities open for answering today.
+ * - Mandatory dailies: every day; reset after midnight; tracked across the whole journey.
+ * - Category 1 day activity: only that weekday; gone when the day ends.
+ * - Online sessions (Cat1 Fri/Sat, Cat2 Sun by default): only on their day; check off that day.
+ * - Category 2 week checkpoints: stay open for the week (no weekday).
  */
 export type TodayBundle = {
   /** Every-day Category 1 habits (morning prayer, Bible, worship, evening prayer). */
   mandatory: TodayItem[];
-  /** Other Category 1 items due today (weekly day activities + group sessions). */
+  /** Category 1 additional activity for this weekday only. */
+  cat1Day: TodayItem[];
+  /** Online group sessions due today (Category 1 and/or 2). */
+  sessions: TodayItem[];
+  /** Other Category 1 items due today (day activity + sessions) — legacy aggregate. */
   cat1Weekly: TodayItem[];
   /** Full Category 1 list (mandatory + weekly) — kept for callers that need everything. */
   cat1: TodayItem[];
+  /** Category 2 week checkpoints (not the Sunday session). */
   cat2: TodayItem[];
   pending: TodayItem[];
 };
@@ -44,7 +52,15 @@ export async function todayItems(
   tracks: { cat1: TrackLike | null; cat2: TrackLike | null },
   window: { start: Date | string; end: Date | string }
 ): Promise<TodayBundle> {
-  const empty: TodayBundle = { mandatory: [], cat1Weekly: [], cat1: [], cat2: [], pending: [] };
+  const empty: TodayBundle = {
+    mandatory: [],
+    cat1Day: [],
+    sessions: [],
+    cat1Weekly: [],
+    cat1: [],
+    cat2: [],
+    pending: [],
+  };
   if (!isWithinProgramWindow(window.start, window.end)) return empty;
 
   const today = toDateOnly(nairobiDateString());
@@ -53,10 +69,16 @@ export async function todayItems(
   const build = (track: TrackLike | null, category: 1 | 2) => {
     if (!track) return { tasks: [] as Task[], weekStart: today, category };
     const week = programWeekNumber(track.enrollment.start_date);
+    // Both tracks: day-scoped items only on their weekday; week-scoped (no day) stay all week.
     const tasks =
       category === 1
         ? tasksForDay(track.program.tasks, week, weekday)
-        : track.program.tasks.filter((t) => t.is_active && t.week_number === week);
+        : track.program.tasks.filter(
+            (t) =>
+              t.is_active &&
+              t.week_number === week &&
+              (t.day_of_week == null || t.day_of_week === weekday)
+          );
     return { tasks, weekStart: weekStartDate(track.enrollment.start_date, week), category };
   };
 
@@ -94,14 +116,20 @@ export async function todayItems(
     (a.scheduled_time ?? "99").localeCompare(b.scheduled_time ?? "99");
   const cat1 = items.filter((i) => i.category === 1).sort(order);
   const mandatory = cat1.filter((i) => i.kind === "daily");
-  const cat1Weekly = cat1.filter((i) => i.kind !== "daily");
-  const cat2 = items.filter((i) => i.category === 2);
+  const cat1Day = cat1.filter((i) => i.kind === "weekly");
+  const sessions = items.filter((i) => i.kind === "group").sort(order);
+  const cat1Weekly = [...cat1Day, ...sessions.filter((s) => s.category === 1)];
+  const cat2 = items.filter((i) => i.category === 2 && i.kind !== "group").sort(order);
+  const pending = [...mandatory, ...cat1Day, ...sessions, ...cat2].filter((i) => i.status == null);
+
   return {
     mandatory,
+    cat1Day,
+    sessions,
     cat1Weekly,
     cat1,
     cat2,
-    pending: [...mandatory, ...cat1Weekly, ...cat2].filter((i) => i.status == null),
+    pending,
   };
 }
 

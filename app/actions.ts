@@ -356,13 +356,65 @@ export async function adminUpsertMeeting(formData: FormData) {
   if (end_time <= start_time) throw new Error("End time must be after start time");
 
   const data = { title, day_of_week, week_number, start_time, end_time, is_active };
-  if (id) {
-    await prisma.meeting.update({ where: { id }, data });
-  } else {
-    await prisma.meeting.create({ data });
-  }
+  const meeting = id
+    ? await prisma.meeting.update({ where: { id }, data })
+    : await prisma.meeting.create({ data });
+
+  // Keep check-in group tasks on the same weekday as the meeting slot.
+  await syncGroupTaskDaysFromMeeting(meeting.sort_order, day_of_week, week_number);
+
   revalidatePath("/admin");
   revalidatePath("/dashboard");
+}
+
+/** Map meeting slots → plan group tasks so admin day changes move Today check-ins. */
+async function syncGroupTaskDaysFromMeeting(
+  sortOrder: number,
+  day_of_week: number,
+  week_number: number | null
+) {
+  const cat1 = await prisma.program.findUnique({ where: { slug: "category-1" } });
+  const cat2 = await prisma.program.findUnique({ where: { slug: "category-2" } });
+
+  if (sortOrder === 1 && cat1) {
+    await prisma.task.updateMany({
+      where: {
+        program_id: cat1.id,
+        kind: "group",
+        is_active: true,
+        title: { contains: "Group session 1" },
+        ...(week_number != null ? { week_number } : { week_number: { in: [1, 2, 3, 4] } }),
+      },
+      data: { day_of_week },
+    });
+  } else if (sortOrder === 2 && cat1) {
+    await prisma.task.updateMany({
+      where: {
+        program_id: cat1.id,
+        kind: "group",
+        is_active: true,
+        title: { contains: "Group session 2" },
+        ...(week_number != null ? { week_number } : { week_number: { in: [1, 2, 3, 4] } }),
+      },
+      data: { day_of_week },
+    });
+  } else if (sortOrder === 3 && cat2) {
+    await prisma.task.updateMany({
+      where: {
+        program_id: cat2.id,
+        kind: "group",
+        is_active: true,
+        week_number: week_number != null ? week_number : { in: [1, 2, 3, 4] },
+      },
+      data: { day_of_week },
+    });
+  } else if (week_number === 5 || sortOrder >= 10) {
+    // Wrap-up week sessions (both categories)
+    await prisma.task.updateMany({
+      where: { kind: "group", is_active: true, week_number: 5 },
+      data: { day_of_week },
+    });
+  }
 }
 
 export async function adminDeleteMeeting(meetingId: string) {

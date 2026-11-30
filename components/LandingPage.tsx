@@ -264,7 +264,7 @@ export function LandingPage({
       <Modal
         open={modal === "reset"}
         title="Set a new password"
-        description="At least 8 characters with 1 capital letter, 1 number, and 1 special character."
+        description="At least 8 characters, including at least 1 capital letter, at least 1 number and at least 1 special character (e.g. ! @ # ?)."
         onClose={close}
       >
         <PasswordForm action={updatePasswordFromReset} submitLabel="Update password" />

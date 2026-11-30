@@ -43,7 +43,7 @@ export async function ensureProfile() {
 }
 
 const PASSWORD_RULES =
-  "Use at least 8 characters with 1 capital letter, 1 number, and 1 special character";
+  "Use at least 8 characters, including at least 1 capital letter, at least 1 number and at least 1 special character (e.g. ! @ # ?).";
 
 function isStrongPassword(password: string) {
   return (

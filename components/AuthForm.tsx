@@ -81,7 +81,7 @@ export function AuthForm({ mode, onSwitch }: Props) {
 
       {mode === "signup" && (
         <p className="-mt-3 text-xs text-muted">
-          At least 8 characters, 1 capital, 1 number, 1 special character.
+          At least 8 characters, including at least 1 capital letter, at least 1 number and at least 1 special character (e.g. ! @ # ?).
         </p>
       )}
 

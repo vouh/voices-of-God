@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { PasswordInput } from "@/components/PasswordInput";
 
 type Props = {
-  action: (formData: FormData) => Promise<void>;
+  /** Returns { error } to show a message; redirects on success. */
+  action: (formData: FormData) => Promise<{ error?: string } | void>;
   submitLabel: string;
 };
 
@@ -21,7 +22,8 @@ export function PasswordForm({ action, submitLabel }: Props) {
         const formData = new FormData(e.currentTarget);
         startTransition(async () => {
           try {
-            await action(formData);
+            const res = await action(formData);
+            if (res && res.error) setError(res.error);
           } catch (err) {
             const digest =
               err && typeof err === "object" && "digest" in err
@@ -30,7 +32,7 @@ export function PasswordForm({ action, submitLabel }: Props) {
             if (digest.startsWith("NEXT_REDIRECT") || digest.startsWith("NEXT_NOT_FOUND")) {
               throw err;
             }
-            setError(err instanceof Error ? err.message : "Something went wrong");
+            setError("Something went wrong. Please try again.");
           }
         });
       }}

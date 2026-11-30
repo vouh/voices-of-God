@@ -89,24 +89,28 @@ export async function signUpWithPassword(
   return {};
 }
 
-export async function changePassword(formData: FormData) {
+/** Turns Supabase password errors into plain messages for the form. */
+function passwordErrorMessage(message: string): string {
+  if (/different from the old password/i.test(message)) return "Please choose a password you haven't used before.";
+  if (/session missing|not authenticated|jwt|expired/i.test(message))
+    return "Your reset link has expired. Please request a new one.";
+  return message;
+}
+
+export async function changePassword(formData: FormData): Promise<{ error?: string }> {
   const user = await requireUser();
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
 
-  if (password !== confirm) throw new Error("Passwords do not match");
-  if (!isStrongPassword(password)) {
-    throw new Error(
-      PASSWORD_RULES
-    );
-  }
+  if (password !== confirm) return { error: "Passwords do not match." };
+  if (!isStrongPassword(password)) return { error: PASSWORD_RULES };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({
     password,
     data: { must_change_password: false },
   });
-  if (error) throw new Error(error.message);
+  if (error) return { error: passwordErrorMessage(error.message) };
 
   await prisma.profile.update({
     where: { id: user.id },
@@ -157,28 +161,24 @@ export async function requestPasswordReset(formData: FormData): Promise<{ error?
   redirect("/?modal=forgot&sent=1");
 }
 
-export async function updatePasswordFromReset(formData: FormData) {
+export async function updatePasswordFromReset(formData: FormData): Promise<{ error?: string }> {
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
 
-  if (password !== confirm) throw new Error("Passwords do not match");
-  if (!isStrongPassword(password)) {
-    throw new Error(
-      PASSWORD_RULES
-    );
-  }
+  if (password !== confirm) return { error: "Passwords do not match." };
+  if (!isStrongPassword(password)) return { error: PASSWORD_RULES };
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Reset link expired — request a new one");
+  if (!user) return { error: "Your reset link has expired. Please request a new one." };
 
   const { error } = await supabase.auth.updateUser({
     password,
     data: { must_change_password: false },
   });
-  if (error) throw new Error(error.message);
+  if (error) return { error: passwordErrorMessage(error.message) };
 
   await prisma.profile.upsert({
     where: { id: user.id },

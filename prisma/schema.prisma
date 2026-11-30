@@ -13,6 +13,9 @@ model Profile {
   email                 String
   username              String?  @unique
   must_change_password  Boolean  @default(false)
+  /// Set by an admin: login blocked, no reminders. History is kept.
+  is_disabled           Boolean  @default(false)
+  disabled_at           DateTime? @db.Timestamptz(6)
   created_at            DateTime @default(now()) @db.Timestamptz(6)
   updated_at            DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 

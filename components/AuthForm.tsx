@@ -44,7 +44,8 @@ export function AuthForm({ mode, onSwitch }: Props) {
         router.refresh();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      const msg = err instanceof Error ? err.message : "Something went wrong";
+      setError(/banned/i.test(msg) ? "This account has been disabled. Please contact the admin." : msg);
     } finally {
       setLoading(false);
     }

@@ -92,3 +92,15 @@ body {
 .animate-fade-up-delay-2 {
   animation: fade-up 0.7s ease-out 0.24s both;
 }
+
+/* Waving hand on the login check-in */
+@keyframes wave {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  10%, 30% { transform: rotate(14deg); }
+  20% { transform: rotate(-8deg); }
+  40% { transform: rotate(-4deg); }
+  50% { transform: rotate(10deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up, [class*="animate-[wave"] { animation: none !important; }
+}

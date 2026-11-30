@@ -87,7 +87,7 @@ export async function GET(request: Request) {
     prisma.program.findMany(),
     getMeetings(),
     prisma.profile.findMany({
-      where: { username: { not: null } },
+      where: { username: { not: null }, is_disabled: false },
       include: { enrollments: { where: { is_active: true } } },
     }),
   ]);

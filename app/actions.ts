@@ -423,3 +423,49 @@ export async function adminDeleteMeeting(meetingId: string) {
   revalidatePath("/admin");
   revalidatePath("/dashboard");
 }
+
+/** Accounts an admin may not disable or delete: their own and other admins'. */
+async function requireManageableMember(memberId: string) {
+  const admin = await requireAdmin();
+  if (memberId === admin.id) return { error: "You can't change your own account here." } as const;
+  const profile = await prisma.profile.findUnique({ where: { id: memberId } });
+  if (!profile) return { error: "Member not found." } as const;
+  if (isAdminEmail(profile.email)) return { error: "Admin accounts can't be disabled or deleted." } as const;
+  return { profile } as const;
+}
+
+/**
+ * Disable (or re-enable) a member. Disabled: Supabase login is blocked (ban), any open
+ * session is signed out on its next request, and no reminders are sent. Answers are kept.
+ */
+export async function adminSetMemberDisabled(memberId: string, disabled: boolean): Promise<{ error?: string }> {
+  const check = await requireManageableMember(memberId);
+  if ("error" in check) return { error: check.error };
+
+  const { error } = await createServiceClient().auth.admin.updateUserById(memberId, {
+    ban_duration: disabled ? "876000h" : "none",
+  });
+  if (error) return { error: error.message };
+
+  await prisma.profile.update({
+    where: { id: memberId },
+    data: { is_disabled: disabled, disabled_at: disabled ? new Date() : null },
+  });
+  revalidatePath("/admin/members");
+  revalidatePath(`/admin/members/${memberId}`);
+  return {};
+}
+
+/** Permanently delete a member: their login and all of their records. Cannot be undone. */
+export async function adminDeleteMember(memberId: string): Promise<{ error?: string }> {
+  const check = await requireManageableMember(memberId);
+  if ("error" in check) return { error: check.error };
+
+  const { error } = await createServiceClient().auth.admin.deleteUser(memberId);
+  if (error && !/not.*found/i.test(error.message)) return { error: error.message };
+
+  // Enrollments, answers and reminder logs cascade with the profile.
+  await prisma.profile.delete({ where: { id: memberId } });
+  revalidatePath("/admin/members");
+  redirect("/admin/members");
+}

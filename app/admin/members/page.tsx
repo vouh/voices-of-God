@@ -79,6 +79,7 @@ export default async function AdminMembersPage() {
                 <p className="mt-2 text-xs text-muted">
                   {lastAnswer ? `Last answer ${fmt(lastAnswer)}` : "No answers yet"}
                   {profile.must_change_password ? " · still on temporary password" : ""}
+                  {profile.is_disabled ? " · DISABLED" : ""}
                 </p>
               </Link>
             </li>

@@ -36,6 +36,10 @@ export const getMember = cache(async () => {
   if (!user) redirect("/?modal=login");
 
   const profile = await ensureProfile();
+  if (profile.is_disabled) {
+    await supabase.auth.signOut();
+    redirect("/?modal=login&error=disabled");
+  }
   if (!profile.username) redirect("/onboarding");
 
   const settings = await getReminderSettings();

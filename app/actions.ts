@@ -137,11 +137,13 @@ export async function requestPasswordReset(formData: FormData): Promise<{ error?
     });
 
     // Always show success to avoid email enumeration; only send when user exists.
-    if (!error && data?.properties?.action_link) {
-      const sent = await sendPasswordResetEmail({
-        to: email,
-        resetUrl: data.properties.action_link,
-      });
+    if (!error && data?.properties?.hashed_token) {
+      // Our own link with a server-readable one-time token (see app/auth/confirm/route.ts),
+      // so the email opens the "Set a new password" modal directly.
+      const resetUrl =
+        `${siteUrl}/auth/confirm?token_hash=${encodeURIComponent(data.properties.hashed_token)}` +
+        `&type=recovery&next=${encodeURIComponent("/?modal=reset")}`;
+      const sent = await sendPasswordResetEmail({ to: email, resetUrl });
       if (!sent.ok) {
         console.error("Resend password reset failed:", sent.error);
         return { error: "Could not send the reset email. Please try again in a minute." };

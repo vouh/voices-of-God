@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { AuthForm } from "@/components/AuthForm";
 import { Modal } from "@/components/Modal";
 import { PasswordForm } from "@/components/PasswordForm";
@@ -42,6 +43,35 @@ export function LandingPage({
 
   useEffect(() => {
     setReady(true);
+  }, []);
+
+  // Password-reset links that carry the session after "#" (only the browser can see it):
+  // store the session, clean the address bar, and open "Set a new password".
+  useEffect(() => {
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    if (!hash.toString()) return;
+    const clean = (q: string) => window.history.replaceState(null, "", `/${q}`);
+
+    if (hash.get("error_code") || hash.get("error")) {
+      clean("?modal=forgot&error=expired");
+      setModal("forgot");
+      return;
+    }
+    const access_token = hash.get("access_token");
+    const refresh_token = hash.get("refresh_token");
+    if (hash.get("type") === "recovery" && access_token && refresh_token) {
+      createClient()
+        .auth.setSession({ access_token, refresh_token })
+        .then(({ error }) => {
+          if (error) {
+            clean("?modal=forgot&error=expired");
+            setModal("forgot");
+          } else {
+            clean("?modal=reset");
+            setModal("reset");
+          }
+        });
+    }
   }, []);
 
   const open = useCallback(

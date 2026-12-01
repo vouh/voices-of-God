@@ -1,6 +1,7 @@
 import { signOut } from "@/app/actions";
 import Link from "next/link";
 import { BottomNav, SidebarNav, type Area } from "@/components/app/NavLinks";
+import { LogoMark } from "@/components/app/LogoMark";
 
 type Props = {
   /** "member" for /dashboard pages, "admin" for /admin pages — each has its own menu. */
@@ -10,16 +11,6 @@ type Props = {
   isAdmin: boolean;
   children: React.ReactNode;
 };
-
-function LogoMark() {
-  return (
-    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FF8A71] text-white shadow-md">
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
-        <path d="M10.5 2h3v6h6v3h-6v11h-3V11h-6V8h6z" />
-      </svg>
-    </span>
-  );
-}
 
 function LogoutButton({ compact = false }: { compact?: boolean }) {
   return (

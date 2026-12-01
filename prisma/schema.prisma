@@ -95,6 +95,8 @@ model Completion {
   task_id     String           @db.Uuid
   for_date    DateTime         @db.Date
   status      CompletionStatus
+  /// Optional "tell us about it" — e.g. which verse was read or which song was sung.
+  note        String?
   answered_at DateTime         @default(now()) @db.Timestamptz(6)
 
   user Profile @relation(fields: [user_id], references: [id], onDelete: Cascade)
@@ -105,6 +107,8 @@ model Completion {
   @@map("completions")
 }
 
+/// done = Done / Yes. skipped = "No" on the one-off 30 Nov catch-up.
+/// missed = old "Not yet" answers — ignored everywhere so those activities came back.
 enum CompletionStatus {
   done
   missed

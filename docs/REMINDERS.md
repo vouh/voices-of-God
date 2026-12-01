@@ -44,8 +44,8 @@ Weeks run **Monday → Sunday**:
 
 | Page | What it shows |
 |---|---|
-| **Check-in** (`/check-in`, after login) | "Hi <name>, good to see you! Have you done this?" for each of today's unanswered activities, one at a time: **Yes** (counted done), **No** (counted not done), **Later** (not recorded, asked again next login). **Skip for now** goes straight to the dashboard. |
-| **Today** (`/dashboard`) | Today's Category 1 activities and this week's Category 2 checkpoints, with **Done / Not yet**. **Answers are final** and can't be undone. Day activities disappear when the day ends, answered or not. Weekly checkpoints and group sessions stay open until Sunday. |
+| **Check-in** (`/check-in`, after login) | One question at a time for what is still open: mandatory daily habits and today's Category 1 activity, a group session only on its meeting day, and Category 2 checkpoints during their week. **Done** (saved, with an optional "tell us about it" note — which verse, which song) or **Later** (not saved, asked again next login). There is no "No / Not yet" for today. One-off: Monday 30 Nov 2026 activities are asked as "Had you completed this?" **Yes / No** (until 6 Dec), because the start was delayed by the weather. **Skip** goes straight to the dashboard. |
+| **Today** (`/dashboard`) | Today's activities with a single **Done** button; once done, a small box to tell us about it (saved to the database). Anything not done disappears when the day ends (Category 2 checkpoints at the end of the week). Old "Not yet" answers are ignored, so those activities came back. |
 | **Plan** (`/dashboard/plan`) | Both categories, every week, every activity from the PDFs, each marked **Done / Not done / Partly / Open / Upcoming**, plus the weekly focus and end-of-week expectations. |
 | **Journey** (`/dashboard/journey`) | Progress so far: whole-journey %, % of what has been due so far, per category and per week. |
 | **Meetings** (`/dashboard/meetings`) | This week's meetings and what will be discussed. |

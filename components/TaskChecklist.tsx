@@ -1,35 +1,64 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { answerTask } from "@/app/actions";
+import { answerTask, saveTaskNote } from "@/app/actions";
+import { faceFor, notePrompt } from "@/lib/faces";
 import type { TodayItem } from "@/lib/today";
 
 const ACCENT = {
-  coral: {
-    check: "bg-[#FF8A71] border-[#FF8A71]",
-    ring: "border-[#FF8A71]/40",
-    yes: "bg-[#FF8A71] hover:brightness-105",
-  },
-  lagoon: {
-    check: "bg-[#26C2A3] border-[#26C2A3]",
-    ring: "border-[#26C2A3]/40",
-    yes: "bg-[#26C2A3] hover:brightness-105",
-  },
-  sunny: {
-    check: "bg-[#F9C87C] border-[#F9C87C]",
-    ring: "border-[#F9C87C]/50",
-    yes: "bg-[#F9C87C] text-[#603f10] hover:brightness-105",
-  },
-  ocean: {
-    check: "bg-[#00B5AD] border-[#00B5AD]",
-    ring: "border-[#00B5AD]/40",
-    yes: "bg-[#00B5AD] hover:brightness-105",
-  },
+  coral: "bg-[#FF8A71]",
+  lagoon: "bg-[#26C2A3]",
+  sunny: "bg-[#F9C87C] text-[#603f10]",
+  ocean: "bg-[#00B5AD]",
 } as const;
 
+/** "Tell us about it" box under a done activity — e.g. which verse or which song. */
+function NoteBox({ task }: { task: TodayItem }) {
+  const [value, setValue] = useState(task.note ?? "");
+  const [saved, setSaved] = useState(task.note ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const dirty = value.trim() !== saved;
+
+  function save() {
+    setError(null);
+    start(async () => {
+      const res = await saveTaskNote(task.id, value, !!task.catchUp);
+      if (res.error) setError(res.error);
+      else setSaved(value.trim());
+    });
+  }
+
+  return (
+    <div className="mt-1.5">
+      <div className="flex gap-1.5">
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && dirty && save()}
+          maxLength={500}
+          placeholder={notePrompt(task.title)}
+          aria-label={`${task.title}: ${notePrompt(task.title)}`}
+          className="min-h-[36px] min-w-0 flex-1 rounded-lg border border-navy/10 bg-canvas px-2.5 text-sm text-navy placeholder:text-muted/70 focus:border-ocean focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={save}
+          disabled={pending || !dirty}
+          className="min-h-[36px] shrink-0 rounded-lg bg-navy/10 px-3 text-xs font-bold text-navy transition hover:bg-navy/15 disabled:opacity-40"
+        >
+          {pending ? "…" : saved && !dirty ? "Saved" : "Save"}
+        </button>
+      </div>
+      {error && <p className="mt-1 text-xs text-coral" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 /**
- * Today's activities with Done / Not yet. An answer is final: once given, the row is locked
- * and shows "Done" or "Not done".
+ * Activities with a single Done button (plus a "tell us about it" note once done).
+ * Not done items simply disappear when the day ends. Catch-up items (30 Nov) ask
+ * "Had you completed this?" with Yes / No instead.
  */
 export function TaskChecklist({
   tasks,
@@ -43,21 +72,16 @@ export function TaskChecklist({
   const [pending, start] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const a = ACCENT[accent];
 
   if (tasks.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-navy/15 px-4 py-8 text-center text-sm text-muted">
-        {emptyText}
-      </p>
-    );
+    return <p className="py-3 text-center text-sm text-muted">{emptyText}</p>;
   }
 
-  function answer(id: string, status: "done" | "missed") {
+  function answer(task: TodayItem, catchUp?: "yes" | "no") {
     setError(null);
-    setBusyId(id);
+    setBusyId(task.id);
     start(async () => {
-      const res = await answerTask(id, status);
+      const res = await answerTask(task.id, { catchUp });
       if (res.error) setError(res.error);
       setBusyId(null);
     });
@@ -66,72 +90,77 @@ export function TaskChecklist({
   return (
     <>
       {error && (
-        <p className="mb-3 rounded-lg bg-coral-soft px-3 py-2 text-sm text-coral" role="alert">
+        <p className="mb-2 rounded-lg bg-coral-soft px-3 py-2 text-sm text-coral" role="alert">
           {error}
         </p>
       )}
       <ul className="divide-y divide-navy/5">
         {tasks.map((task) => {
           const done = task.status === "done";
-          const missed = task.status === "missed";
-          const answered = done || missed;
+          const no = task.status === "skipped";
+          const busy = busyId === task.id;
           return (
-            <li key={task.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-              <span
-                className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
-                  done ? `${a.check} text-white` : missed ? "border-navy/20 bg-navy/10 text-muted" : a.ring
-                }`}
-                aria-hidden
-              >
-                {done && (
-                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={3.2}>
-                    <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                )}
-                {missed && <span className="text-xs font-bold">–</span>}
+            <li key={task.id} className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
+              <span className="mt-0.5 text-lg leading-none" aria-hidden>
+                {faceFor(task)}
               </span>
 
               <div className="min-w-0 flex-1">
-                <p className={`font-semibold leading-snug ${answered ? "text-muted" : "text-navy"}`}>{task.title}</p>
-                {task.description && !answered && (
-                  <p className="mt-0.5 text-sm leading-relaxed text-muted">{task.description}</p>
-                )}
-                <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs font-medium text-muted">
-                  {task.scheduled_time && <span className="rounded-md bg-canvas px-1.5 py-0.5">{task.scheduled_time}</span>}
-                  {task.duration_min ? <span className="rounded-md bg-canvas px-1.5 py-0.5">{task.duration_min} min</span> : null}
-                  {task.kind === "group" && <span className="rounded-md bg-canvas px-1.5 py-0.5">Group</span>}
-                  {task.scope === "week" && <span className="rounded-md bg-canvas px-1.5 py-0.5">This week</span>}
-                </div>
-              </div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className={`text-sm font-semibold leading-snug ${done || no ? "text-muted" : "text-navy"}`}>
+                      {task.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {[
+                        task.scheduled_time,
+                        task.duration_min ? `${task.duration_min} min` : null,
+                        task.kind === "group" ? "Group" : null,
+                        task.scope === "week" ? "This week" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
 
-              {answered ? (
-                <span
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
-                    done ? "bg-lagoon-soft text-lagoon" : "bg-navy/10 text-muted"
-                  }`}
-                >
-                  {done ? "Done ✓" : "Not done"}
-                </span>
-              ) : (
-                <div className="flex shrink-0 gap-1.5">
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => answer(task.id, "done")}
-                    className={`min-h-[40px] rounded-xl px-3.5 text-sm font-semibold text-white transition disabled:opacity-40 ${a.yes}`}
-                  >
-                    {busyId === task.id ? "…" : "Done"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => answer(task.id, "missed")}
-                    className="min-h-[40px] rounded-xl border border-navy/15 px-3 text-sm font-semibold text-muted transition hover:bg-canvas disabled:opacity-40"
-                  >
-                    Not yet
-                  </button>
+                  {done ? (
+                    <span className="shrink-0 rounded-full bg-lagoon-soft px-2.5 py-1 text-xs font-bold text-lagoon">
+                      {task.catchUp ? "Yes ✓" : "Done ✓"}
+                    </span>
+                  ) : no ? (
+                    <span className="shrink-0 rounded-full bg-navy/10 px-2.5 py-1 text-xs font-bold text-muted">No</span>
+                  ) : task.catchUp ? (
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => answer(task, "yes")}
+                        className="min-h-[36px] rounded-lg bg-lagoon px-3 text-xs font-bold text-white disabled:opacity-40"
+                      >
+                        {busy ? "…" : "Yes"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => answer(task, "no")}
+                        className="min-h-[36px] rounded-lg border border-navy/15 px-3 text-xs font-bold text-muted disabled:opacity-40"
+                      >
+                        No
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => answer(task)}
+                      className={`min-h-[36px] shrink-0 rounded-lg px-3.5 text-xs font-bold text-white transition hover:brightness-105 disabled:opacity-40 ${ACCENT[accent]}`}
+                    >
+                      {busy ? "…" : "Done"}
+                    </button>
+                  )}
                 </div>
-              )}
+                {done && <NoteBox task={task} />}
+              </div>
             </li>
           );
         })}

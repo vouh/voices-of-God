@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { createClient, createServiceClient, isAdminEmail } from "@/lib/supabase/server";
 import { sendPasswordResetEmail } from "@/lib/email/resend";
 import { mondayOf, nairobiDateString } from "@/lib/dates";
-import { loadUserToday } from "@/lib/today";
+import { CATCH_UP_DATE, loadUserToday } from "@/lib/today";
 import { normalizeTime, parseTimeList } from "@/lib/schedule";
 import type { CompletionStatus, TaskKind } from "@prisma/client";
 
@@ -210,32 +210,75 @@ export async function saveUsername(formData: FormData) {
   redirect("/check-in");
 }
 
+const NOTE_MAX = 500;
+
+function cleanNote(note?: string | null): string | null {
+  const t = (note ?? "").trim().slice(0, NOTE_MAX);
+  return t || null;
+}
+
 /**
- * Records Done or Not yet (missed) for one of today's open activities.
- * Answers are final — an activity can only be answered once (per day, or per week for
- * weekly checkpoints / group sessions). Returns an error message instead of throwing.
+ * Marks one of today's open activities Done (with an optional "tell us about it" note).
+ * Only Done is saved for today — anything not done simply disappears when the day ends.
+ * For the 30 Nov catch-up, `catchUp: "yes" | "no"` answers "Had you completed this?".
+ * Upserts, so an old "Not yet" row for the same day is replaced. Returns an error message
+ * instead of throwing.
  */
 export async function answerTask(
   taskId: string,
-  status: Extract<CompletionStatus, "done" | "missed">
+  opts: { note?: string; catchUp?: "yes" | "no" } = {}
 ): Promise<{ error?: string }> {
   const user = await requireUser();
-  if (status !== "done" && status !== "missed") return { error: "Invalid answer" };
-
-  const { cat1, cat2 } = await loadUserToday(user.id);
-  const item = [...cat1, ...cat2].find((i) => i.id === taskId);
+  const bundle = await loadUserToday(user.id);
+  const item = opts.catchUp
+    ? bundle.catchUp.find((i) => i.id === taskId)
+    : [...bundle.cat1, ...bundle.cat2].find((i) => i.id === taskId);
   if (!item) return { error: "This activity isn't open today." };
   if (item.status) return { error: "You've already answered this one." };
 
-  try {
-    await prisma.completion.create({
-      data: { user_id: user.id, task_id: taskId, for_date: new Date(nairobiDateString()), status },
-    });
-  } catch {
-    return { error: "You've already answered this one." };
-  }
+  const for_date = new Date(opts.catchUp ? CATCH_UP_DATE : nairobiDateString());
+  const status: CompletionStatus = opts.catchUp === "no" ? "skipped" : "done";
+  const note = status === "done" ? cleanNote(opts.note) : null;
+  await prisma.completion.upsert({
+    where: { user_id_task_id_for_date: { user_id: user.id, task_id: taskId, for_date } },
+    create: { user_id: user.id, task_id: taskId, for_date, status, note },
+    update: { status, note, answered_at: new Date() },
+  });
   revalidatePath("/dashboard", "layout");
   revalidatePath("/check-in");
+  return {};
+}
+
+/** Saves or changes the "tell us about it" note on an activity already marked Done. */
+export async function saveTaskNote(
+  taskId: string,
+  note: string,
+  catchUp = false
+): Promise<{ error?: string }> {
+  const user = await requireUser();
+  const bundle = await loadUserToday(user.id);
+  const item = catchUp
+    ? bundle.catchUp.find((i) => i.id === taskId)
+    : [...bundle.cat1, ...bundle.cat2].find((i) => i.id === taskId);
+  if (!item || item.status !== "done") return { error: "Mark it done first." };
+
+  const today = new Date(nairobiDateString());
+  const row = await prisma.completion.findFirst({
+    where: {
+      user_id: user.id,
+      task_id: taskId,
+      status: "done",
+      for_date: catchUp
+        ? new Date(CATCH_UP_DATE)
+        : item.scope === "day"
+          ? today
+          : { gte: new Date(today.getTime() - 6 * 86400000), lte: today },
+    },
+    orderBy: { for_date: "desc" },
+  });
+  if (!row) return { error: "Mark it done first." };
+  await prisma.completion.update({ where: { id: row.id }, data: { note: cleanNote(note) } });
+  revalidatePath("/dashboard", "layout");
   return {};
 }
 

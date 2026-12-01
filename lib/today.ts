@@ -1,6 +1,7 @@
 import type { CompletionStatus, Program, Task } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
+  dateOnlyString,
   isWithinProgramWindow,
   nairobiDateString,
   nairobiWeekday,
@@ -8,6 +9,14 @@ import {
   toDateOnly,
 } from "@/lib/dates";
 import { CAT1_SLUG, CAT2_SLUG, getReminderSettings, tasksForDay, weekStartDate } from "@/lib/schedule";
+
+/**
+ * One-off catch-up: the journey was meant to start Monday 30 Nov 2026 but the weather got
+ * in the way, so members are asked "Had you completed this?" (Yes / No) for that day's
+ * activities until the end of week 1. No other past day is ever re-opened.
+ */
+export const CATCH_UP_DATE = "2026-11-30";
+export const CATCH_UP_UNTIL = "2026-12-06";
 
 export type TodayItem = {
   id: string;
@@ -20,16 +29,21 @@ export type TodayItem = {
   /** "day" = answer for today only; "week" = one answer for the whole week */
   scope: "day" | "week";
   status: CompletionStatus | null;
+  /** "Tell us about it" text saved with the answer (verse, song, …). */
+  note: string | null;
+  /** True for the 30 Nov catch-up questions (Yes / No instead of Done). */
+  catchUp?: boolean;
 };
 
 type TrackLike = { enrollment: { start_date: Date }; program: Program & { tasks: Task[] } };
 
 /**
  * Activities open for answering today.
- * - Mandatory dailies: every day; reset after midnight; tracked across the whole journey.
+ * - Mandatory dailies: every day; gone after midnight; tracked across the whole journey.
  * - Category 1 day activity: only that weekday; gone when the day ends.
- * - Online sessions (Cat1 Fri/Sat, Cat2 Sun by default): only on their day; check off that day.
- * - Category 2 week checkpoints: stay open for the week (no weekday).
+ * - Online sessions (Cat1 Fri/Sat, Cat2 Sun by default): only on their meeting day.
+ * - Category 2 week checkpoints: open all week (no weekday).
+ * Old "Not yet" (missed) answers are ignored, so those activities are open again.
  */
 export type TodayBundle = {
   /** Every-day Category 1 habits (morning prayer, Bible, worship, evening prayer). */
@@ -44,8 +58,46 @@ export type TodayBundle = {
   cat1: TodayItem[];
   /** Category 2 week checkpoints (not the Sunday session). */
   cat2: TodayItem[];
+  /** 30 Nov day activities to answer Yes / No (empty outside the catch-up window). */
+  catchUp: TodayItem[];
+  /** Everything still unanswered — catch-up first, then today. */
   pending: TodayItem[];
 };
+
+/** Answers that count; "missed" (old Not yet) is deliberately left out. */
+const ANSWERED: CompletionStatus[] = ["done", "skipped"];
+
+type Track = readonly [TrackLike | null, 1 | 2];
+
+function toItem(t: Task, category: 1 | 2, scope: TodayItem["scope"]): TodayItem {
+  return {
+    id: t.id,
+    title: t.title,
+    description: t.description,
+    duration_min: t.duration_min,
+    scheduled_time: t.scheduled_time,
+    kind: t.kind,
+    category,
+    scope,
+    status: null,
+    note: null,
+  };
+}
+
+const scopeOf = (t: Task): TodayItem["scope"] => (t.kind === "daily" || t.day_of_week != null ? "day" : "week");
+
+/** Tasks due on one date: day-scoped items on their weekday; week-scoped all week. */
+function tasksOn(track: TrackLike, category: 1 | 2, date: Date) {
+  const week = programWeekNumber(track.enrollment.start_date, date);
+  const day = nairobiWeekday(date);
+  const tasks =
+    category === 1
+      ? tasksForDay(track.program.tasks, week, day)
+      : track.program.tasks.filter(
+          (t) => t.is_active && t.week_number === week && (t.day_of_week == null || t.day_of_week === day)
+        );
+  return { tasks, weekStart: weekStartDate(track.enrollment.start_date, week) };
+}
 
 export async function todayItems(
   userId: string,
@@ -59,58 +111,66 @@ export async function todayItems(
     cat1Weekly: [],
     cat1: [],
     cat2: [],
+    catchUp: [],
     pending: [],
   };
   if (!isWithinProgramWindow(window.start, window.end)) return empty;
 
-  const today = toDateOnly(nairobiDateString());
-  const weekday = nairobiWeekday();
+  const todayStr = nairobiDateString();
+  const today = toDateOnly(todayStr);
+  const both: Track[] = [
+    [tracks.cat1, 1],
+    [tracks.cat2, 2],
+  ];
 
-  const build = (track: TrackLike | null, category: 1 | 2) => {
-    if (!track) return { tasks: [] as Task[], weekStart: today, category };
-    const week = programWeekNumber(track.enrollment.start_date);
-    // Both tracks: day-scoped items only on their weekday; week-scoped (no day) stay all week.
-    const tasks =
-      category === 1
-        ? tasksForDay(track.program.tasks, week, weekday)
-        : track.program.tasks.filter(
-            (t) =>
-              t.is_active &&
-              t.week_number === week &&
-              (t.day_of_week == null || t.day_of_week === weekday)
-          );
-    return { tasks, weekStart: weekStartDate(track.enrollment.start_date, week), category };
-  };
+  const parts = both
+    .filter(([track]) => track)
+    .map(([track, category]) => ({ category, ...tasksOn(track!, category, today) }));
 
-  const parts = [build(tracks.cat1, 1), build(tracks.cat2, 2)];
+  // Catch-up: only the day-scoped items of 30 Nov (its week checkpoints are still open this week).
+  const catchUpDate = toDateOnly(CATCH_UP_DATE);
+  const catchUpOpen =
+    todayStr > CATCH_UP_DATE && todayStr <= CATCH_UP_UNTIL && dateOnlyString(window.start) <= CATCH_UP_DATE;
+  const catchUpTasks = catchUpOpen
+    ? both
+        .filter(([track]) => track)
+        .flatMap(([track, category]) =>
+          tasksOn(track!, category, catchUpDate)
+            .tasks.filter((t) => scopeOf(t) === "day")
+            .map((t) => ({ t, category }))
+        )
+    : [];
+
   const all = parts.flatMap((p) => p.tasks.map((t) => ({ t, p })));
-  if (all.length === 0) return empty;
+  if (all.length === 0 && catchUpTasks.length === 0) return empty;
 
-  const earliest = parts.reduce((min, p) => (p.weekStart < min ? p.weekStart : min), today);
+  const earliest = [catchUpOpen ? catchUpDate : today, ...parts.map((p) => p.weekStart)].reduce((min, d) =>
+    d < min ? d : min
+  );
   const completions = await prisma.completion.findMany({
-    where: { user_id: userId, task_id: { in: all.map((x) => x.t.id) }, for_date: { gte: earliest, lte: today } },
+    where: {
+      user_id: userId,
+      task_id: { in: [...all.map((x) => x.t.id), ...catchUpTasks.map((x) => x.t.id)] },
+      for_date: { gte: earliest, lte: today },
+      status: { in: ANSWERED },
+    },
     orderBy: { answered_at: "asc" },
   });
+  const withAnswer = (item: TodayItem, match: (d: Date) => boolean): TodayItem => {
+    const c = completions.find((c) => c.task_id === item.id && match(c.for_date));
+    return c ? { ...item, status: c.status, note: c.note } : item;
+  };
 
-  const items = all.map(({ t, p }): TodayItem => {
-    const scope: TodayItem["scope"] = t.kind === "daily" || t.day_of_week != null ? "day" : "week";
-    const answer = completions.find(
-      (c) =>
-        c.task_id === t.id &&
-        (scope === "day" ? c.for_date.getTime() === today.getTime() : c.for_date >= p.weekStart)
+  const items = all.map(({ t, p }) => {
+    const scope = scopeOf(t);
+    return withAnswer(toItem(t, p.category, scope), (d) =>
+      scope === "day" ? d.getTime() === today.getTime() : d >= p.weekStart
     );
-    return {
-      id: t.id,
-      title: t.title,
-      description: t.description,
-      duration_min: t.duration_min,
-      scheduled_time: t.scheduled_time,
-      kind: t.kind,
-      category: p.category as 1 | 2,
-      scope,
-      status: answer?.status ?? null,
-    };
   });
+  const catchUp = catchUpTasks.map(({ t, category }) => ({
+    ...withAnswer(toItem(t, category, "day"), (d) => d.getTime() === catchUpDate.getTime()),
+    catchUp: true,
+  }));
 
   const order = (a: TodayItem, b: TodayItem) =>
     (a.scheduled_time ?? "99").localeCompare(b.scheduled_time ?? "99");
@@ -120,7 +180,8 @@ export async function todayItems(
   const sessions = items.filter((i) => i.kind === "group").sort(order);
   const cat1Weekly = [...cat1Day, ...sessions.filter((s) => s.category === 1)];
   const cat2 = items.filter((i) => i.category === 2 && i.kind !== "group").sort(order);
-  const pending = [...mandatory, ...cat1Day, ...sessions, ...cat2].filter((i) => i.status == null);
+  catchUp.sort((a, b) => a.category - b.category || order(a, b));
+  const pending = [...catchUp, ...mandatory, ...cat1Day, ...sessions, ...cat2].filter((i) => i.status == null);
 
   return {
     mandatory,
@@ -129,6 +190,7 @@ export async function todayItems(
     cat1Weekly,
     cat1,
     cat2,
+    catchUp,
     pending,
   };
 }

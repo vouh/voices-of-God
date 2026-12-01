@@ -49,15 +49,15 @@ export function StatTile({
 }) {
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl ${TONE_BG[tone]} p-5 shadow-md ${
+      className={`relative overflow-hidden rounded-xl ${TONE_BG[tone]} p-3.5 shadow-sm ${
         tone === "sunny" ? "text-[#603f10]" : "text-white"
       }`}
     >
-      <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/20" />
+      <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/20" />
       <div className="pointer-events-none absolute -bottom-10 left-8 h-20 w-20 rounded-full bg-white/10" />
-      <p className="relative text-[11px] font-bold uppercase tracking-[0.14em] opacity-90">{label}</p>
-      <p className="relative mt-2 text-4xl font-bold leading-none tabular-nums">{value}</p>
-      {hint && <p className="relative mt-2 text-xs font-medium opacity-90">{hint}</p>}
+      <p className="relative text-[10px] font-bold uppercase tracking-[0.12em] opacity-90">{label}</p>
+      <p className="relative mt-1.5 text-2xl font-bold leading-none tabular-nums">{value}</p>
+      {hint && <p className="relative mt-1 text-[11px] font-medium opacity-90">{hint}</p>}
     </div>
   );
 }
@@ -104,14 +104,14 @@ export function Card({
 }) {
   return (
     <section
-      className={`overflow-hidden rounded-2xl border border-navy/5 bg-surface shadow-md ${className}`}
+      className={`overflow-hidden rounded-xl border border-navy/5 bg-surface shadow-sm ${className}`}
     >
-      {tone && <div className={`h-2 w-full ${TONE_BAR[tone]}`} aria-hidden />}
-      <div className="p-4 md:p-5">
+      {tone && <div className={`h-1 w-full ${TONE_BAR[tone]}`} aria-hidden />}
+      <div className="p-3.5 md:p-4">
         {title && (
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-base font-bold uppercase tracking-wide text-navy">
-              {tone && <span className={`h-2.5 w-2.5 rounded-full ${TONE_BG[tone]}`} aria-hidden />}
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-navy">
+              {tone && <span className={`h-2 w-2 rounded-full ${TONE_BG[tone]}`} aria-hidden />}
               {title}
             </h2>
             {action}

@@ -70,7 +70,7 @@ export async function trackProgress(userId: string, window: Window, track: Track
   const tasks = track.program.tasks.filter((t) => t.is_active);
 
   const completions = await prisma.completion.findMany({
-    where: { user_id: userId, task_id: { in: tasks.map((t) => t.id) }, for_date: { gte: start, lte: end } },
+    where: { user_id: userId, task_id: { in: tasks.map((t) => t.id) }, for_date: { gte: start, lte: end }, status: { not: "missed" } },
     select: { task_id: true, for_date: true, status: true },
   });
   const byDay = new Map<string, string>(); // task|date -> status
@@ -130,7 +130,7 @@ export async function trackProgress(userId: string, window: Window, track: Track
       const status: ActivityStatus =
         done
           ? "done"
-          : answer === "missed"
+          : answer === "skipped"
             ? "not_done"
             : dueDate > today
               ? "upcoming"

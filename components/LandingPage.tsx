@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { AuthForm } from "@/components/AuthForm";
 import { Modal } from "@/components/Modal";
+import { LogoMark } from "@/components/app/LogoMark";
 import { PasswordForm } from "@/components/PasswordForm";
 import {
   changePassword,
@@ -106,33 +107,8 @@ export function LandingPage({
       </div>
 
       <div className="relative z-10 flex min-h-screen flex-col">
-        <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6">
-          <p className="font-display text-2xl font-semibold tracking-wide text-white drop-shadow">
-            Voices of God
-          </p>
-          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => open("about")}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-white/90 transition hover:bg-white/10"
-            >
-              Who we are
-            </button>
-            <button
-              type="button"
-              onClick={() => open("login")}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-white/90 transition hover:bg-white/10"
-            >
-              Log in
-            </button>
-            <button
-              type="button"
-              onClick={() => open("signup")}
-              className="rounded-lg bg-coral px-4 py-2 text-sm font-semibold text-white transition hover:brightness-105"
-            >
-              Join
-            </button>
-          </div>
+        <header className="mx-auto flex w-full max-w-6xl items-center px-4 py-4 sm:px-6 sm:py-6">
+          <LogoMark className="h-10 w-10" />
         </header>
 
         <section className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-6 py-16 text-center">

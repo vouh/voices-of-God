@@ -20,10 +20,9 @@ export default async function TodayPage() {
     memberProgress(m),
   ]);
 
-  const answered = (items: typeof today.cat1) => items.filter((i) => i.status != null).length;
   const doneCount = (items: typeof today.cat1) => items.filter((i) => i.status === "done").length;
   const all = [...today.mandatory, ...today.cat1Day, ...today.sessions, ...today.cat2];
-  const ring = all.length ? answered(all) / all.length : 0;
+  const ring = all.length ? doneCount(all) / all.length : 0;
 
   // Next meeting later today or later this week (inside the programme window)
   const now = nairobiNow();
@@ -41,9 +40,9 @@ export default async function TodayPage() {
         : `Day ${m.program.dayNumber} of ${m.program.totalDays}`;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-ocean via-[#1f9bd1] to-lagoon p-5 text-white shadow-lg md:p-7">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-ocean via-[#1f9bd1] to-lagoon p-4 text-white shadow-md md:p-6">
         <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-sunny/25" />
         <div className="relative flex items-center justify-between gap-4">
@@ -51,7 +50,7 @@ export default async function TodayPage() {
             <p className="text-sm font-medium text-white/85">
               {greeting()} · {dateLabel}
             </p>
-            <h1 className="mt-0.5 truncate text-2xl font-bold md:text-3xl">{m.profile.username}</h1>
+            <h1 className="mt-0.5 truncate text-xl font-bold md:text-2xl">{m.profile.username}</h1>
             <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
               <span className="rounded-full bg-white/20 px-2.5 py-1">{dayLabel}</span>
               {m.cat1 && (
@@ -63,15 +62,15 @@ export default async function TodayPage() {
             {today.pending.length > 0 ? (
               <Link
                 href="/check-in"
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-ocean shadow-sm hover:bg-white/90"
+                className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-white px-3.5 text-sm font-bold text-ocean shadow-sm hover:bg-white/90"
               >
-                Check in · {today.pending.length} to answer →
+                Check in · {today.pending.length} left →
               </Link>
             ) : all.length > 0 ? (
-              <p className="mt-4 text-sm font-semibold text-white/95">All of today&rsquo;s activities are answered. 🙌</p>
+              <p className="mt-3 text-sm font-semibold text-white/95">All of today&rsquo;s activities are done. 🥳</p>
             ) : null}
           </div>
-          <ProgressRing value={ring} label="Today's activities answered" />
+          <ProgressRing value={ring} size={76} label="Today's activities done" />
         </div>
       </section>
 
@@ -81,7 +80,7 @@ export default async function TodayPage() {
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <StatTile
           tone="sunny"
           label="Daily habits"
@@ -103,17 +102,23 @@ export default async function TodayPage() {
         <StatTile tone="ocean" label="Journey" value={`${journey.overall.pct}%`} hint="of all activities" />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-5">
-        <div className="space-y-5 lg:col-span-3">
+      <div className="grid gap-4 lg:grid-cols-5">
+        <div className="space-y-4 lg:col-span-3">
+          {today.catchUp.length > 0 && (
+            <Card title="Yesterday · Mon 30 Nov" tone="sunny" action={<Pill tone="sunny">Catch-up</Pill>}>
+              <p className="-mt-2 mb-2 text-xs text-muted">
+                We were meant to start Monday — had you completed these? Answer Yes or No.
+              </p>
+              <TaskChecklist tasks={today.catchUp} accent="sunny" />
+            </Card>
+          )}
+
           <Card
             title="Mandatory daily habits"
             tone="sunny"
             action={<Pill tone="sunny">Every day</Pill>}
           >
-            <p className="-mt-2 mb-3 text-sm text-muted">
-              Prayer, Bible, worship, evening prayer — same every day. Check yes/no; they reset after
-              midnight and stay tracked across the journey.
-            </p>
+            <p className="-mt-2 mb-2 text-xs text-muted">Same every day. Tap Done, then tell us about it.</p>
             <TaskChecklist
               tasks={today.mandatory}
               accent="sunny"
@@ -126,9 +131,7 @@ export default async function TodayPage() {
             tone="coral"
             action={m.cat1 && <Pill tone="coral">{weekName(m.cat1.week)}</Pill>}
           >
-            <p className="-mt-2 mb-3 text-sm text-muted">
-              Extra for this weekday only. When the day ends it leaves Today (progress still counts).
-            </p>
+            <p className="-mt-2 mb-2 text-xs text-muted">For today only — it leaves when the day ends.</p>
             <TaskChecklist
               tasks={today.cat1Day}
               accent="coral"
@@ -137,11 +140,8 @@ export default async function TodayPage() {
           </Card>
 
           {today.sessions.length > 0 && (
-            <Card title="Online sessions today" tone="ocean" action={<Pill tone="ocean">Check off</Pill>}>
-              <p className="-mt-2 mb-3 text-sm text-muted">
-                Category 1 sessions are usually Friday &amp; Saturday; Category 2 on Sunday (admin can
-                change days). Mark whether you attended.
-              </p>
+            <Card title="Online sessions today" tone="ocean" action={<Pill tone="ocean">Today</Pill>}>
+              <p className="-mt-2 mb-2 text-xs text-muted">Tap Done once you&rsquo;ve attended.</p>
               <TaskChecklist tasks={today.sessions} accent="ocean" emptyText="No sessions today." />
             </Card>
           )}
@@ -151,19 +151,16 @@ export default async function TodayPage() {
             tone="lagoon"
             action={m.cat2 && <Pill tone="lagoon">{weekName(m.cat2.week)}</Pill>}
           >
-            <p className="-mt-2 mb-3 text-sm text-muted">
-              Ministry checkpoints for the whole week. The Category 2 online session appears under
-              Sessions on its day.
-            </p>
+            <p className="-mt-2 mb-2 text-xs text-muted">Open all week — tap Done when it&rsquo;s finished.</p>
             <TaskChecklist tasks={today.cat2} accent="lagoon" emptyText="No Category 2 checkpoints this week." />
           </Card>
           <p className="px-1 text-xs text-muted">
-            Answers are final. Mandatory habits and day/session items clear from Today at midnight;
-            Category 2 week checkpoints stay open until the week ends. All count toward your journey %.
+            Anything not done leaves Today when the day ends (Category 2 checkpoints at the end of the
+            week). Everything you mark Done counts toward your journey %.
           </p>
         </div>
 
-        <div className="space-y-5 lg:col-span-2">
+        <div className="space-y-4 lg:col-span-2">
           <Card title="Your progress" tone="ocean">
             <div className="flex items-end justify-between">
               <p className="text-sm font-semibold text-muted">Whole journey</p>

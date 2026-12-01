@@ -1,5 +1,6 @@
 import type { Program, Task } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { PROGRESS_RESET_AT } from "@/lib/today";
 import { PROGRAM_WEEKS, nairobiDateString, nairobiWeekday, programWeekNumber, toDateOnly } from "@/lib/dates";
 import { CAT1_SLUG, CAT2_SLUG, DAY_NAMES, weekRangeLabel, weekStartDate } from "@/lib/schedule";
 import type { Member } from "@/lib/member";
@@ -70,7 +71,7 @@ export async function trackProgress(userId: string, window: Window, track: Track
   const tasks = track.program.tasks.filter((t) => t.is_active);
 
   const completions = await prisma.completion.findMany({
-    where: { user_id: userId, task_id: { in: tasks.map((t) => t.id) }, for_date: { gte: start, lte: end }, status: { not: "missed" } },
+    where: { user_id: userId, task_id: { in: tasks.map((t) => t.id) }, for_date: { gte: start, lte: end }, status: { not: "missed" }, answered_at: { gte: PROGRESS_RESET_AT } },
     select: { task_id: true, for_date: true, status: true },
   });
   const byDay = new Map<string, string>(); // task|date -> status

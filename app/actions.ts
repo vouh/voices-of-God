@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { createClient, createServiceClient, isAdminEmail } from "@/lib/supabase/server";
 import { sendPasswordResetEmail } from "@/lib/email/resend";
 import { mondayOf, nairobiDateString } from "@/lib/dates";
-import { CATCH_UP_DATE, loadUserToday } from "@/lib/today";
+import { CATCH_UP_DATE, PROGRESS_RESET_AT, loadUserToday } from "@/lib/today";
 import { normalizeTime, parseTimeList } from "@/lib/schedule";
 import type { CompletionStatus, TaskKind } from "@prisma/client";
 
@@ -268,6 +268,7 @@ export async function saveTaskNote(
       user_id: user.id,
       task_id: taskId,
       status: "done",
+      answered_at: { gte: PROGRESS_RESET_AT },
       for_date: catchUp
         ? new Date(CATCH_UP_DATE)
         : item.scope === "day"

@@ -107,7 +107,7 @@ export default async function TodayPage() {
           {today.catchUp.length > 0 && (
             <Card title="Yesterday · Mon 30 Nov" tone="sunny" action={<Pill tone="sunny">Catch-up</Pill>}>
               <p className="-mt-2 mb-2 text-xs text-muted">
-                We were meant to start Monday — had you completed these? Answer Yes or No.
+                Day one had issues, so everyone starts again from 0. Did you do these on Monday? Yes or No.
               </p>
               <TaskChecklist tasks={today.catchUp} accent="sunny" />
             </Card>

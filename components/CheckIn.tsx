@@ -125,7 +125,7 @@ export function CheckIn({ name, items: initialItems, dateLabel }: { name: string
                 </span>
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                    {item.catchUp ? "Had you completed this?" : "Have you done this?"}
+                    {item.catchUp ? "Did you do this on Monday (yesterday)?" : "Have you done this?"}
                   </p>
                   <h2 className="text-base font-bold leading-snug text-navy">{item.title}</h2>
                   {item.description && <p className="mt-0.5 text-xs leading-relaxed text-muted">{item.description}</p>}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { prisma } from "@/lib/prisma";
+import { PROGRESS_RESET_AT } from "@/lib/today";
 import { sendDigestEmail, type DigestSection } from "@/lib/email/resend";
 import {
   isWithinProgramWindow,
@@ -113,7 +114,7 @@ export async function GET(request: Request) {
           orderBy: { sort_order: "asc" },
         });
         const done = await prisma.completion.findMany({
-          where: { user_id: profile.id, for_date: todayDate, status: "done" },
+          where: { user_id: profile.id, for_date: todayDate, status: "done", answered_at: { gte: PROGRESS_RESET_AT } },
           select: { task_id: true },
         });
         const doneIds = new Set(done.map((d) => d.task_id));
@@ -138,6 +139,7 @@ export async function GET(request: Request) {
           where: {
             user_id: profile.id,
             status: "done",
+            answered_at: { gte: PROGRESS_RESET_AT },
             task_id: { in: tasks.map((t) => t.id) },
             for_date: { gte: weekStartDate(cat2Enr.start_date, week) },
           },

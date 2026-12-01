@@ -1,7 +1,6 @@
 import type { CompletionStatus, Program, Task } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
-  dateOnlyString,
   isWithinProgramWindow,
   nairobiDateString,
   nairobiWeekday,
@@ -11,12 +10,17 @@ import {
 import { CAT1_SLUG, CAT2_SLUG, getReminderSettings, tasksForDay, weekStartDate } from "@/lib/schedule";
 
 /**
- * One-off catch-up: the journey was meant to start Monday 30 Nov 2026 but the weather got
- * in the way, so members are asked "Had you completed this?" (Yes / No) for that day's
- * activities until the end of week 1. No other past day is ever re-opened.
+ * One-off restart: the system had issues on Monday 30 Nov 2026 (day one), so everyone's
+ * progress was reset to 0 — answers saved before PROGRESS_RESET_AT are ignored everywhere.
+ * On login, members are first asked "Did you do this on Monday?" (Yes / No) for all of
+ * Monday's activities, until CATCH_UP_CLOSES_AT (12 hours). After that only each day's
+ * own activities show. No other past day is ever re-opened.
  */
 export const CATCH_UP_DATE = "2026-11-30";
-export const CATCH_UP_UNTIL = "2026-12-06";
+/** Tue 1 Dec 17:30 Nairobi. */
+export const PROGRESS_RESET_AT = new Date("2026-12-01T14:30:00Z");
+/** Wed 2 Dec 05:45 Nairobi. */
+export const CATCH_UP_CLOSES_AT = new Date("2026-12-02T02:45:00Z");
 
 export type TodayItem = {
   id: string;
@@ -129,8 +133,8 @@ export async function todayItems(
 
   // Catch-up: only the day-scoped items of 30 Nov (its week checkpoints are still open this week).
   const catchUpDate = toDateOnly(CATCH_UP_DATE);
-  const catchUpOpen =
-    todayStr > CATCH_UP_DATE && todayStr <= CATCH_UP_UNTIL && dateOnlyString(window.start) <= CATCH_UP_DATE;
+  // Fixed one-off date — shown even if the programme start was moved after 30 Nov.
+  const catchUpOpen = todayStr > CATCH_UP_DATE && Date.now() < CATCH_UP_CLOSES_AT.getTime();
   const catchUpTasks = catchUpOpen
     ? both
         .filter(([track]) => track)
@@ -153,6 +157,7 @@ export async function todayItems(
       task_id: { in: [...all.map((x) => x.t.id), ...catchUpTasks.map((x) => x.t.id)] },
       for_date: { gte: earliest, lte: today },
       status: { in: ANSWERED },
+      answered_at: { gte: PROGRESS_RESET_AT },
     },
     orderBy: { answered_at: "asc" },
   });
